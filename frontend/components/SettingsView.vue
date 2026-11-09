@@ -300,7 +300,7 @@ watch(tab, (value) => {
           <div class="about-logo"><ArrowRightLeft :size="30" /></div>
           <div>
             <h2>SplitRoute</h2>
-            <span class="version-badge">{{ t("version") }} v1.0.1</span>
+            <span class="version-badge">{{ t("version") }} v1.0.2</span>
           </div>
         </div>
         <button
