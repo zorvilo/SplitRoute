@@ -171,14 +171,6 @@ pub async fn save_preferences(preferences: Preferences, app: tauri::AppHandle) -
 pub fn open_project_link(target: String) -> AppResult<()> {
     crate::desktop::open_project_link(target)
 }
-/// 读取固定仓库的最新正式发布，区分无发布和请求失败。
-///
-/// # 作者
-/// lhy
-#[tauri::command]
-pub async fn check_update() -> AppResult<crate::infrastructure::releases::UpdateInfo> {
-    crate::infrastructure::releases::check_update().await
-}
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,72 @@
+name: Windows release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 核对发布标签
+        shell: pwsh
+        run: |
+          $config = Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json
+          if ($env:GITHUB_REF_NAME -ne "v$($config.version)") {
+            throw '发布标签必须与应用版本一致。'
+          }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - name: 构建并签名 Windows 更新包
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            throw '仓库缺少更新签名私钥。'
+          }
+          ./scripts/prepare-release.ps1
+      - name: 上传到 GitHub Release 草稿
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
+          $dir = Join-Path 'build/release' $tag
+          $names = @(
+            "SplitRoute-$version-x64-setup.exe",
+            "SplitRoute-$version-x64-setup.exe.sig",
+            "SplitRoute-$version.exe",
+            'latest.json',
+            'SHA256SUMS.txt',
+            'LICENSE'
+          )
+          $files = foreach ($name in $names) {
+            (Get-Item -LiteralPath (Join-Path $dir $name) -ErrorAction Stop).FullName
+          }
+          $release = gh release view $tag --json isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            if (-not ($release | ConvertFrom-Json).isDraft) {
+              throw '该版本已发布，停止覆盖附件。'
+            }
+          } else {
+            gh release create $tag --draft --verify-tag --title "SplitRoute $version" --notes 'Windows x64 安装包、直接运行版和签名更新文件。'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload $tag @files --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

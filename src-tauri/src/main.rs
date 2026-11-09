@@ -29,6 +29,7 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(desktop::MainWindowShown::default())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             desktop::show(app);
         }))
@@ -59,7 +60,8 @@ fn main() {
             settings::save_preferences,
             desktop::finish_window_close,
             settings::open_project_link,
-            settings::check_update
+            infrastructure::releases::check_update,
+            infrastructure::releases::install_update
         ])
         .run(context)
         .expect("无法启动 SplitRoute");

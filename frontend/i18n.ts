@@ -586,11 +586,24 @@ const messages = {
     "まだリリースが公開されていません。",
   ],
   download: ["下载新版", "下載新版", "Download release", "ダウンロード"],
+  installUpdate: ["立即更新", "立即更新", "Update now", "今すぐ更新"],
+  downloadingUpdate: [
+    "正在下载更新…",
+    "正在下載更新…",
+    "Downloading update…",
+    "更新をダウンロード中…",
+  ],
+  installingUpdate: [
+    "正在启动安装…",
+    "正在啟動安裝…",
+    "Starting installer…",
+    "インストーラーを起動中…",
+  ],
   updateHelp: [
-    "仅在点击时访问 GitHub 检查更新，不自动下载或安装。",
-    "僅在點擊時存取 GitHub 檢查更新，不自動下載或安裝。",
-    "Contacts GitHub only when requested. No automatic download or installation.",
-    "クリック時のみ GitHub に接続します。自動ダウンロードやインストールはしません。",
+    "打开关于页时自动检查，发现新版后提供下载入口。",
+    "開啟關於頁時自動檢查，發現新版後提供下載入口。",
+    "Automatically checks when you open About and offers a link if an update is available.",
+    "「情報」を開くと自動で確認し、更新があればダウンロードリンクを表示します。",
   ],
   preview: [
     "请在桌面版中读取网络或执行此操作。",

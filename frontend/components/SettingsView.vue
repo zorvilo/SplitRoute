@@ -22,6 +22,7 @@ import {
   ArrowRightLeft,
   ExternalLink,
   RefreshCw,
+  Download,
 } from "lucide-vue-next";
 import {
   preferences,
@@ -29,13 +30,17 @@ import {
   settingsError,
   updatePreferences,
 } from "../composables/usePreferences";
+import {
+  installUpdate,
+  updateInstallFailed,
+  updateProgress,
+} from "../composables/useAppUpdate";
 import { api, type UpdateInfo } from "../api";
 import { t, type Language } from "../i18n";
 const tab = ref<"general" | "about">("general");
 const showStar = ref(true);
 const checking = ref(false),
-  update = ref<UpdateInfo | null>(null),
-  updateError = ref("");
+  update = ref<UpdateInfo | null>(null);
 const customInternal = ref(!!preferences.value.internalProbeTarget);
 const internalTarget = ref(preferences.value.internalProbeTarget);
 const externalTarget = ref(preferences.value.externalProbeTarget);
@@ -89,28 +94,27 @@ async function link(
     if (!isTauri()) throw new Error(t("preview"));
     await api.openLink(target);
   } catch (e) {
-    updateError.value = String(e);
-    notify(updateError.value, "error");
+    notify(String(e), "error");
   }
 }
 /**
- * 执行手动更新检查并提供必要的下载入口。
+ * 检查更新并保留新版入口，手动检查时额外显示结果通知。
  *
  * @author lhy
  */
-async function check() {
+async function check(manual: boolean) {
+  if (checking.value) return;
   checking.value = true;
-  updateError.value = "";
-  update.value = null;
   try {
     if (!isTauri()) throw new Error(t("preview"));
     update.value = await api.checkUpdate();
+    if (!manual) return;
     notify(
       update.value.available
         ? t("newVersion", { version: update.value.latest })
         : t(update.value.published ? "upToDate" : "noRelease"),
       update.value.available ? "info" : "success",
-      update.value.available
+      update.value.available && !update.value.canInstall
         ? {
             label: t("download"),
             /**
@@ -125,12 +129,15 @@ async function check() {
         : undefined,
     );
   } catch (e) {
-    updateError.value = String(e);
-    notify(updateError.value, "error");
+    if (manual) notify(String(e), "error");
   } finally {
     checking.value = false;
   }
 }
+
+watch(tab, (value) => {
+  if (value === "about" && isTauri() && !update.value) void check(false);
+});
 </script>
 <template>
   <div class="settings-tabs" role="group" :aria-label="t('settings')">
@@ -296,13 +303,55 @@ async function check() {
             <span class="version-badge">{{ t("version") }} v1.0.1</span>
           </div>
         </div>
-        <button class="button secondary" :disabled="checking" @click="check">
+        <button
+          class="button secondary"
+          :disabled="checking || !!updateProgress"
+          @click="check(true)"
+        >
           <RefreshCw :size="14" :class="{ spinning: checking }" />{{
             t(checking ? "checking" : "checkUpdate")
           }}
         </button>
       </div>
       <p class="about-description">{{ t("productDescription") }}</p>
+      <div v-if="update?.available || updateProgress" class="update-result">
+        <span v-if="update?.available" role="status">{{
+          t("newVersion", { version: update.latest })
+        }}</span>
+        <button
+          v-if="update?.canInstall || updateProgress"
+          class="button primary"
+          :disabled="!!updateProgress"
+          @click="installUpdate"
+        >
+          <Download :size="14" />{{
+            t(
+              updateProgress?.installing
+                ? "installingUpdate"
+                : updateProgress
+                  ? "downloadingUpdate"
+                  : "installUpdate",
+            )
+          }}
+        </button>
+        <button
+          v-if="
+            update?.available &&
+            !updateProgress &&
+            (!update.canInstall || updateInstallFailed)
+          "
+          class="button secondary"
+          @click="link('download')"
+        >
+          <ExternalLink :size="14" />{{ t("download") }}
+        </button>
+        <progress
+          v-if="updateProgress && !updateProgress.installing"
+          :value="updateProgress.total ? updateProgress.downloaded : undefined"
+          :max="updateProgress.total || 1"
+          :aria-label="t('downloadingUpdate')"
+        />
+      </div>
       <div class="about-actions">
         <button class="button secondary" @click="link('website')">
           <Globe :size="14" />{{ t("homepage") }}

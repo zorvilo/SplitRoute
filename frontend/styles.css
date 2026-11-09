@@ -883,15 +883,21 @@ footer {
 }
 .update-result {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 14px;
   margin-top: 18px;
   border-radius: 9px;
-  background: var(--quiet);
+  background: color-mix(in srgb, var(--blue) 8%, var(--surface));
   font-size: 13px;
-  color: var(--blue);
+  color: var(--ink);
+}
+.update-result progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--blue);
 }
 
 /* 桌面外壳：侧栏固定，主内容独立滚动。 */

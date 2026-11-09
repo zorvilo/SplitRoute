@@ -76,7 +76,7 @@ The first time you click the close button, choose whether to hide to the tray or
 <details>
 <summary>About</summary>
 
-View the version, open the project page, report issues or check for updates manually. Updates are not downloaded or installed automatically; a release-page link is offered when an update is available.
+View the version, open the project page, or report issues. About checks for updates when opened, and you can also check manually. Installed copies can download and install signed updates in the app. Standalone copies use the release page.
 
 ![About page](assets/images/about-en.png)
 
@@ -169,6 +169,8 @@ npm run tauri -- build
 - Executable: `src-tauri/target/release/splitroute.exe`
 - Installer: `src-tauri/target/release/bundle/nsis/`
 - Production builds request administrator permission at startup.
+
+Pushing a `v<version>` tag that matches the app version starts the GitHub Actions release workflow. It reads `TAURI_SIGNING_PRIVATE_KEY` from repository secrets and uploads the signed files to a draft release. Review the files and release notes before publishing. For a local signed build, run `powershell -File scripts/prepare-release.ps1`. Keep an encrypted backup of the original private key outside the repository.
 
 ### Project structure
 

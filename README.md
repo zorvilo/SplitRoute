@@ -76,7 +76,7 @@ SplitRoute 将指定 IPv4 网段交给内网出口，其余 IPv4 流量默认交
 <details>
 <summary>关于</summary>
 
-查看版本、访问项目主页、反馈问题或手动检查更新。检查更新不会自动下载安装，发现新版后提供发布页入口。
+查看版本、访问项目主页或反馈问题。打开「关于」时会自动检查更新，也可以手动检查。安装版可在应用内下载并安装已签名的更新，直接运行版可前往发布页下载。
 
 ![关于界面](assets/images/about.png)
 
@@ -169,6 +169,8 @@ npm run tauri -- build
 - 程序：`src-tauri/target/release/splitroute.exe`
 - 安装包：`src-tauri/target/release/bundle/nsis/`
 - 正式版启动时请求管理员权限。
+
+推送与应用版本一致的 `v<版本>` 标签后，GitHub Actions 从仓库 Secrets 读取 `TAURI_SIGNING_PRIVATE_KEY`，签名并上传到 Release 草稿。检查附件和更新说明后发布草稿。需要在本机准备签名产物时，可执行 `powershell -File scripts/prepare-release.ps1`。请在仓库外保留原私钥的加密备份。
 
 ### 代码结构
 

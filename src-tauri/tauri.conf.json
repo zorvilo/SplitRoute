@@ -25,6 +25,18 @@
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYwMzkzM0Q5RUNDNDVGRUMKUldUc1g4VHMyVE01WUlnY1pYeE0zTWlXRy8zUmdFZThmUW5GK0Z3VmFoV3AzUENFcktuVFJwK1oK",
+      "endpoints": [
+        "https://github.com/zorvilo/SplitRoute/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

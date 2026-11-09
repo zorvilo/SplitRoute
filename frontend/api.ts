@@ -3,7 +3,7 @@
  *
  * @author lhy
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { t, type Language } from "./i18n";
 /**
  * 网络接口标识、名称、IPv4 地址与网关。
@@ -108,6 +108,19 @@ export interface UpdateInfo {
   latest: string;
   /** 仓库是否存在正式发布。 */
   published: boolean;
+  /** 是否支持从应用内安装本次更新。 */
+  canInstall: boolean;
+}
+
+/**
+ * 已下载字节数、文件总大小与安装阶段。
+ *
+ * @author lhy
+ */
+export interface UpdateProgress {
+  downloaded: number;
+  total: number | null;
+  installing: boolean;
 }
 /**
  * 所选接口与内外网 IPv4 检测目标。
@@ -261,4 +274,11 @@ export const api = {
    * @author lhy
    */
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  /**
+   * 请求后端下载并验签更新包，通过通道接收进度。
+   *
+   * @author lhy
+   */
+  installUpdate: (onProgress: (progress: UpdateProgress) => void) =>
+    invoke<void>("install_update", { progress: new Channel(onProgress) }),
 };
