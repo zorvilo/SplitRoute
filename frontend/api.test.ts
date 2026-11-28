@@ -49,3 +49,9 @@ it("passes only the configuration to the fixed restart command", async () => {
   await api.restartAsAdmin(null);
   expect(invoke).toHaveBeenCalledWith("restart_as_admin", { config: null });
 });
+
+it("passes the selected update source to the updater", async () => {
+  vi.mocked(invoke).mockResolvedValue(undefined);
+  await api.checkUpdate("gitee");
+  expect(invoke).toHaveBeenCalledWith("check_update", { source: "gitee" });
+});

@@ -201,3 +201,11 @@ src-tauri/src/
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。
+
+### 双源更新发布
+
+更新检查与安装统一使用 Tauri 官方 Updater，支持自动（优先 Gitee，检查失败后尝试 GitHub）、Gitee 和 GitHub 来源。下载失败可切换来源重新检查；自动模式不会因 Gitee 返回“无更新”而继续查询 GitHub。更新器启用系统代理支持，安装包仍须通过现有公钥验签。
+
+运行 `scripts/prepare-release.ps1` 后，`build/release/v<版本>/latest.json` 用于 GitHub Release，`build/release/v<版本>/gitee/latest.json` 用于 Gitee 仓库 `main` 分支根目录。将同一次构建的安装包和签名原样上传至两个平台对应的发行版，核对哈希一致后，最后发布两份清单。Gitee 仓库地址为 https://gitee.com/liuliang6666/split-route 。先确认清单与附件无需登录即可直接下载，才能交付用户测试。
+
+旧版本不包含双源及代理修复；内更新失败时需先手动安装修复版。

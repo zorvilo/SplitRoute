@@ -4,7 +4,7 @@
  * @author lhy
  */
 import { ref } from "vue";
-import { api, type UpdateProgress } from "../api";
+import { api, type UpdateSource, type UpdateProgress } from "../api";
 import { notify } from "../notifications";
 
 export const updateProgress = ref<UpdateProgress | null>(null);
@@ -15,14 +15,18 @@ export const updateInstallFailed = ref(false);
  *
  * @author lhy
  */
-export async function installUpdate() {
+export async function installUpdate(source: UpdateSource, version: string) {
   if (updateProgress.value) return;
   updateInstallFailed.value = false;
   updateProgress.value = { downloaded: 0, total: null, installing: false };
   try {
-    await api.installUpdate((progress) => {
-      updateProgress.value = progress;
-    });
+    await api.installUpdate(
+      (progress) => {
+        updateProgress.value = progress;
+      },
+      source,
+      version,
+    );
   } catch (e) {
     updateInstallFailed.value = true;
     notify(String(e), "error");

@@ -50,6 +50,15 @@ try {
     } | ConvertTo-Json -Depth 5
     [IO.File]::WriteAllText((Join-Path $output 'latest.json'), $manifest)
 
+    # Gitee 清单提交到 main 根目录；安装包必须先上传对应发行版。
+    $gitee = Join-Path $output 'gitee'
+    New-Item -ItemType Directory -Path $gitee -Force | Out-Null
+    $giteeManifest = $manifest.Replace(
+        "https://github.com/zorvilo/SplitRoute/releases/download/",
+        "https://gitee.com/liuliang6666/split-route/releases/download/"
+    )
+    [IO.File]::WriteAllText((Join-Path $gitee 'latest.json'), $giteeManifest)
+
     $names = @($name, "$name.sig", "SplitRoute-$version.exe", 'LICENSE', 'latest.json')
     $checksums = foreach ($file in $names) {
         $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $output $file)).Hash.ToLowerInvariant()

@@ -5,6 +5,7 @@
  * @author lhy
  */
 
+import { getVersion } from "@tauri-apps/api/app";
 import { notify } from "../notifications";
 import { ref, watch } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
@@ -35,10 +36,20 @@ import {
   updateInstallFailed,
   updateProgress,
 } from "../composables/useAppUpdate";
-import { api, type UpdateInfo } from "../api";
+import { api, type UpdateSource, type UpdateInfo } from "../api";
 import { t, type Language } from "../i18n";
+const appVersion = ref("");
+if (isTauri())
+  void getVersion().then((value) => {
+    appVersion.value = value;
+  });
 const tab = ref<"general" | "about">("general");
 const showStar = ref(true);
+const updateSource = ref<UpdateSource>("auto");
+watch(updateSource, () => {
+  update.value = null;
+  void check(true);
+});
 const checking = ref(false),
   update = ref<UpdateInfo | null>(null);
 const customInternal = ref(!!preferences.value.internalProbeTarget);
@@ -103,11 +114,11 @@ async function link(
  * @author lhy
  */
 async function check(manual: boolean) {
-  if (checking.value) return;
+  if (checking.value || updateProgress.value) return;
   checking.value = true;
   try {
     if (!isTauri()) throw new Error(t("preview"));
-    update.value = await api.checkUpdate();
+    update.value = await api.checkUpdate(updateSource.value);
     if (!manual) return;
     notify(
       update.value.available
@@ -300,7 +311,9 @@ watch(tab, (value) => {
           <div class="about-logo"><ArrowRightLeft :size="30" /></div>
           <div>
             <h2>SplitRoute</h2>
-            <span class="version-badge">{{ t("version") }} v1.0.2</span>
+            <span class="version-badge"
+              >{{ t("version") }} v{{ appVersion }}</span
+            >
           </div>
         </div>
         <button
@@ -313,6 +326,14 @@ watch(tab, (value) => {
           }}
         </button>
       </div>
+      <label class="about-description">
+        {{ t("updateSource") }}
+        <select v-model="updateSource" :disabled="checking || !!updateProgress">
+          <option value="auto">{{ t("updateSourceAuto") }}</option>
+          <option value="gitee">Gitee</option>
+          <option value="github">GitHub</option>
+        </select>
+      </label>
       <p class="about-description">{{ t("productDescription") }}</p>
       <div v-if="update?.available || updateProgress" class="update-result">
         <span v-if="update?.available" role="status">{{
@@ -322,7 +343,7 @@ watch(tab, (value) => {
           v-if="update?.canInstall || updateProgress"
           class="button primary"
           :disabled="!!updateProgress"
-          @click="installUpdate"
+          @click="installUpdate(updateSource, update!.latest)"
         >
           <Download :size="14" />{{
             t(

@@ -565,6 +565,13 @@ const messages = {
     "Dismiss Star reminder",
     "Star の案内を閉じる",
   ],
+  updateSource: ["更新来源", "更新來源", "Update source", "更新元"],
+  updateSourceAuto: [
+    "自动（优先 Gitee）",
+    "自動（優先 Gitee）",
+    "Auto (Gitee first)",
+    "自動（Gitee 優先）",
+  ],
   checkUpdate: ["检查更新", "檢查更新", "Check for updates", "更新を確認"],
   checking: ["正在检查…", "正在檢查…", "Checking…", "確認中…"],
   newVersion: [

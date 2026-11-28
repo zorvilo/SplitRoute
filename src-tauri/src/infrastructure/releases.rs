@@ -1,4 +1,4 @@
-//! 从固定 GitHub 仓库读取发布信息并比较语义化版本。
+//! 从固定 Gitee、GitHub 更新源检查、验签和安装更新。
 //!
 //! # 作者
 //! lhy
@@ -115,55 +115,73 @@ fn matches_install_location(exe: &Path, location: &str) -> bool {
             .is_some_and(|(installed, running)| installed == running)
 }
 
-/// 读取固定仓库的最新正式发布，区分无发布和请求失败。
-///
-/// # 作者
-/// lhy
+/// 固定更新来源；自动模式仅在请求失败时尝试备用来源。
+#[derive(Clone, Copy, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdateSource {
+    #[default]
+    Auto,
+    Gitee,
+    Github,
+}
+impl UpdateSource {
+    fn endpoint(self) -> &'static str {
+        match self {
+            Self::Auto | Self::Gitee => {
+                "https://gitee.com/liuliang6666/split-route/raw/main/latest.json"
+            }
+            Self::Github => {
+                "https://github.com/zorvilo/SplitRoute/releases/latest/download/latest.json"
+            }
+        }
+    }
+}
+
+async fn find_update(
+    app: &tauri::AppHandle,
+    source: UpdateSource,
+) -> AppResult<Option<tauri_plugin_updater::Update>> {
+    let sources: &[UpdateSource] = match source {
+        UpdateSource::Auto => &[UpdateSource::Gitee, UpdateSource::Github],
+        UpdateSource::Gitee => &[UpdateSource::Gitee],
+        UpdateSource::Github => &[UpdateSource::Github],
+    };
+    let mut errors = Vec::new();
+    for source in sources {
+        let updater = app
+            .updater_builder()
+            .endpoints(vec![source
+                .endpoint()
+                .parse()
+                .map_err(|e| format!("更新地址无效：{e}"))?])
+            .map_err(|e| e.to_string())?
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|e| e.to_string())?;
+        match updater.check().await {
+            Ok(update) => return Ok(update),
+            Err(error) => errors.push(format!("{}: {error:?}", source.endpoint())),
+        }
+    }
+    Err(format!("检查更新失败：{}", errors.join("；")))
+}
+
+/// 使用与下载相同的官方更新器检查清单，避免两套检查结果不一致。
 #[tauri::command]
-pub async fn check_update() -> AppResult<UpdateInfo> {
-    let response = reqwest::Client::builder()
-        .user_agent(concat!("SplitRoute/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?
-        .get("https://api.github.com/repos/zorvilo/SplitRoute/releases/latest")
-        .send()
-        .await
-        .map_err(|e| format!("检查更新失败：{e}"))?;
-    if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(UpdateInfo {
-            available: false,
-            latest: env!("CARGO_PKG_VERSION").into(),
-            published: false,
-            can_install: false,
-        });
-    }
-    if !response.status().is_success() {
-        return Err(format!("GitHub 返回 {}，请稍后重试", response.status()));
-    }
-    /// GitHub 发布接口返回的版本标签字段。
-    ///
-    /// # 作者
-    /// lhy
-    #[derive(Deserialize)]
-    struct Release {
-        /// GitHub 发布的版本标签。
-        tag_name: String,
-        assets: Vec<Asset>,
-    }
-    #[derive(Deserialize)]
-    struct Asset {
-        name: String,
-    }
-    let release: Release = response.json().await.map_err(|e| e.to_string())?;
-    let mut info = release_info(&release.tag_name)?;
-    info.can_install = info.available
-        && release
-            .assets
-            .iter()
-            .any(|asset| asset.name == "latest.json")
-        && installed_executable();
-    Ok(info)
+pub async fn check_update(
+    app: tauri::AppHandle,
+    source: Option<UpdateSource>,
+) -> AppResult<UpdateInfo> {
+    let update = find_update(&app, source.unwrap_or_default()).await?;
+    Ok(UpdateInfo {
+        available: update.is_some(),
+        latest: update
+            .as_ref()
+            .map(|u| u.version.clone())
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into()),
+        published: true,
+        can_install: update.is_some() && installed_executable(),
+    })
 }
 
 /// 下载签名安装包，完成验签后交给 Tauri 安装并退出旧进程。
@@ -174,6 +192,8 @@ pub async fn check_update() -> AppResult<UpdateInfo> {
 pub async fn install_update(
     app: tauri::AppHandle,
     progress: Channel<UpdateProgress>,
+    source: Option<UpdateSource>,
+    version: String,
 ) -> AppResult<()> {
     if !installed_executable() {
         return Err("只有安装版支持应用内更新".into());
@@ -182,16 +202,12 @@ pub async fn install_update(
         return Err("正在更新，请稍候".into());
     }
     let result = async {
-        let updater = app
-            .updater_builder()
-            .timeout(Duration::from_secs(15))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let mut update = updater
-            .check()
-            .await
-            .map_err(|e| format!("检查签名更新失败：{e}"))?
+        let mut update = find_update(&app, source.unwrap_or_default())
+            .await?
             .ok_or("当前没有可安装的新版")?;
+        if update.version != version {
+            return Err("更新源版本已变化，请重新检查更新".into());
+        }
         update.timeout = Some(Duration::from_secs(120));
         let mut downloaded = 0u64;
         let bytes = update
@@ -207,7 +223,7 @@ pub async fn install_update(
                 || {},
             )
             .await
-            .map_err(|e| format!("下载或校验更新失败：{e}"))?;
+            .map_err(|e| format!("下载或校验更新失败：{e:?}"))?;
         if !installed_executable() {
             return Err("安装位置已改变，请重新打开安装版再更新".into());
         }
@@ -239,6 +255,7 @@ pub async fn install_update(
 ///
 /// # 作者
 /// lhy
+#[cfg(test)]
 fn release_info(tag: &str) -> AppResult<UpdateInfo> {
     let latest =
         semver::Version::parse(tag.trim_start_matches('v')).map_err(|_| "发布版本号无效")?;
@@ -253,6 +270,21 @@ fn release_info(tag: &str) -> AppResult<UpdateInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn update_sources_are_fixed_and_unknown_sources_are_rejected() {
+        assert!(UpdateSource::Gitee
+            .endpoint()
+            .starts_with("https://gitee.com/"));
+        assert!(UpdateSource::Github
+            .endpoint()
+            .starts_with("https://github.com/"));
+        assert!(serde_json::from_str::<UpdateSource>(r#""https://example.com""#).is_err());
+        assert!(matches!(
+            serde_json::from_str::<UpdateSource>(r#""auto""#).unwrap(),
+            UpdateSource::Auto
+        ));
+    }
+
     /// 验证未来版本、当前版本、旧版和非法标签的更新判断。
     ///
     /// # 作者

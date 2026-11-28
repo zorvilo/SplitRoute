@@ -101,6 +101,8 @@ export interface Preferences {
  *
  * @author lhy
  */
+export type UpdateSource = "auto" | "gitee" | "github";
+
 export interface UpdateInfo {
   /** 是否存在高于当前版本的正式发布。 */
   available: boolean;
@@ -273,12 +275,21 @@ export const api = {
    *
    * @author lhy
    */
-  checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  checkUpdate: (source: UpdateSource = "auto") =>
+    invoke<UpdateInfo>("check_update", { source }),
   /**
    * 请求后端下载并验签更新包，通过通道接收进度。
    *
    * @author lhy
    */
-  installUpdate: (onProgress: (progress: UpdateProgress) => void) =>
-    invoke<void>("install_update", { progress: new Channel(onProgress) }),
+  installUpdate: (
+    onProgress: (progress: UpdateProgress) => void,
+    source: UpdateSource,
+    version: string,
+  ) =>
+    invoke<void>("install_update", {
+      progress: new Channel(onProgress),
+      source,
+      version,
+    }),
 };
