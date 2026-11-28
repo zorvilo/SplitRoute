@@ -4,7 +4,7 @@ A lightweight Windows dual-adapter routing tool for using a private network and 
 
 [简体中文](README.md) | **English**
 
-[Download v1.0.2](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.2) · [Quick start](#quick-start) · [Network behavior](#network-behavior) · [Report an issue](https://github.com/zorvilo/SplitRoute/issues)
+[Download v1.0.3](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.3) · [Quick start](#quick-start) · [Network behavior](#network-behavior) · [Report an issue](https://github.com/zorvilo/SplitRoute/issues)
 
 ![SplitRoute routing configuration](assets/images/routing-en.png)
 
@@ -28,7 +28,7 @@ You need two usable network interfaces and correct gateway settings. SplitRoute 
 
 ## Download and requirements
 
-The current version is **1.0.2**. Get the Windows x64 installer or standalone executable from the [download page](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.2), or run from source using the [development guide](#development-guide).
+The current version is **1.0.3**. Get the Windows x64 installer or standalone executable from the [download page](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.3), or run from source using the [development guide](#development-guide).
 
 Future versions will appear in [GitHub Releases](https://github.com/zorvilo/SplitRoute/releases). Do not distribute the development EXE by itself: it depends on a local development server.
 

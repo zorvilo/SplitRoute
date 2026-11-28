@@ -37,6 +37,12 @@ struct Record {
     /// 撤销记录内容；空值表示无待撤销记录。
     record: Option<Recovery>,
 }
+/// 分流配置仅在保存它的同一次系统启动内有效。
+#[derive(Serialize, Deserialize)]
+struct SavedConfig {
+    boot_id: String,
+    config: Config,
+}
 impl FileJournal {
     /// 定位当前用户的应用数据目录，不存在时创建目录。
     ///
@@ -52,23 +58,34 @@ impl FileJournal {
     ///
     /// # 作者
     /// lhy
-    pub fn config(&self) -> AppResult<Option<Config>> {
+    pub fn config(&self, boot_id: &str) -> AppResult<Option<Config>> {
         let p = self.root.join("config.json");
         if !p.try_exists().map_err(|e| e.to_string())? {
             return Ok(None);
         }
-        serde_json::from_slice(&fs::read(p).map_err(|e| e.to_string())?)
-            .map(Some)
-            .map_err(|e| format!("配置文件损坏：{e}"))
+        let value: serde_json::Value =
+            serde_json::from_slice(&fs::read(p).map_err(|e| e.to_string())?)
+                .map_err(|e| format!("配置文件损坏：{e}"))?;
+        // 旧版配置没有开机标识，无法确认所属启动，不再恢复。
+        if value.get("boot_id").is_none() {
+            return Ok(None);
+        }
+        let saved: SavedConfig =
+            serde_json::from_value(value).map_err(|e| format!("配置文件损坏：{e}"))?;
+        Ok((saved.boot_id == boot_id).then_some(saved.config))
     }
     /// 以临时文件替换方式保存有效分流配置。
     ///
     /// # 作者
     /// lhy
-    pub fn save_config(&self, c: &Config) -> AppResult<()> {
+    pub fn save_config(&self, c: &Config, boot_id: &str) -> AppResult<()> {
         atomic(
             &self.root.join("config.json"),
-            &serde_json::to_vec_pretty(c).map_err(|e| e.to_string())?,
+            &serde_json::to_vec_pretty(&SavedConfig {
+                boot_id: boot_id.into(),
+                config: c.clone(),
+            })
+            .map_err(|e| e.to_string())?,
         )
     }
 }
@@ -177,8 +194,11 @@ mod tests {
         };
         j.save(Some(&r)).unwrap();
         assert_eq!(j.load().unwrap().unwrap().changes[0].route, route);
-        j.save_config(&c).unwrap();
-        assert_eq!(j.config().unwrap().unwrap().cidr, c.cidr);
+        j.save_config(&c, "testboot").unwrap();
+        assert_eq!(j.config("testboot").unwrap().unwrap().cidr, c.cidr);
+        assert!(j.config("nextboot").unwrap().is_none());
+        fs::write(root.join("config.json"), serde_json::to_vec(&c).unwrap()).unwrap();
+        assert!(j.config("testboot").unwrap().is_none());
         j.save(None).unwrap();
         assert!(j.load().unwrap().is_none());
         fs::write(root.join("recovery.json"), "broken").unwrap();

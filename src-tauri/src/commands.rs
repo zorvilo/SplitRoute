@@ -64,7 +64,7 @@ pub struct Snapshot {
 #[tauri::command]
 pub fn snapshot(state: tauri::State<AppState>) -> AppResult<Snapshot> {
     let s = state.0.lock().map_err(|_| "操作状态异常，请重启应用")?;
-    let (config, warning) = match s.journal.config() {
+    let (config, warning) = match s.journal.config(&s.network.boot_id()?) {
         Ok(config) => (config, None),
         Err(error) => (
             None,
@@ -100,7 +100,7 @@ pub fn enable(config: Config, state: tauri::State<AppState>) -> AppResult<()> {
     crate::domain::plan(&config, &s.network.adapters()?)?;
     s.enable(&config)?;
     s.journal
-        .save_config(&config)
+        .save_config(&config, &s.network.boot_id()?)
         .map_err(|e| format!("分流已生效，但配置保存失败：{e}"))
 }
 /// 检查管理员权限并互斥撤销本次记录的修改。

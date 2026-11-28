@@ -71,7 +71,10 @@ pub async fn restart_as_admin(
                 &config,
                 &crate::infrastructure::network::WindowsNetwork.adapters()?,
             )?;
-            crate::infrastructure::storage::FileJournal::new()?.save_config(&config)?;
+            crate::infrastructure::storage::FileJournal::new()?.save_config(
+                &config,
+                &crate::infrastructure::network::WindowsNetwork.boot_id()?,
+            )?;
         }
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let verb: Vec<u16> = "runas".encode_utf16().chain(Some(0)).collect();
