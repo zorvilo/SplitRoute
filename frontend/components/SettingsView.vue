@@ -18,8 +18,6 @@ import {
   Github,
   Globe,
   MessageSquare,
-  Star,
-  X,
   ArrowRightLeft,
   ExternalLink,
   RefreshCw,
@@ -44,12 +42,12 @@ if (isTauri())
     appVersion.value = value;
   });
 const tab = ref<"general" | "about">("general");
-const showStar = ref(true);
 const updateSource = ref<UpdateSource>("auto");
 watch(updateSource, () => {
   update.value = null;
   void check(true);
 });
+const updateError = ref("");
 const checking = ref(false),
   update = ref<UpdateInfo | null>(null);
 const customInternal = ref(!!preferences.value.internalProbeTarget);
@@ -99,7 +97,7 @@ const languages: [Language, string][] = [
  * @author lhy
  */
 async function link(
-  target: "github" | "website" | "changelog" | "download" | "issues",
+  target: "gitee" | "github" | "website" | "changelog" | "download" | "issues",
 ) {
   try {
     if (!isTauri()) throw new Error(t("preview"));
@@ -116,6 +114,7 @@ async function link(
 async function check(manual: boolean) {
   if (checking.value || updateProgress.value) return;
   checking.value = true;
+  updateError.value = "";
   try {
     if (!isTauri()) throw new Error(t("preview"));
     update.value = await api.checkUpdate(updateSource.value);
@@ -140,6 +139,8 @@ async function check(manual: boolean) {
         : undefined,
     );
   } catch (e) {
+    updateError.value = String(e);
+    update.value = null;
     if (manual) notify(String(e), "error");
   } finally {
     checking.value = false;
@@ -304,48 +305,96 @@ watch(tab, (value) => {
     </div>
     <p v-if="!isTauri()" class="settings-help">{{ t("previewSettings") }}</p>
   </section>
-  <section v-else class="settings-body">
-    <div class="about-card">
-      <div class="about-header">
-        <div class="about-brand">
-          <div class="about-logo"><ArrowRightLeft :size="30" /></div>
-          <div>
-            <h2>SplitRoute</h2>
-            <span class="version-badge"
-              >{{ t("version") }} v{{ appVersion }}</span
-            >
-          </div>
+  <section v-else class="settings-body about-page">
+    <section class="about-identity">
+      <div class="about-brand">
+        <div class="about-logo">
+          <ArrowRightLeft :size="30" aria-hidden="true" />
+        </div>
+        <div>
+          <h2>SplitRoute</h2>
+          <span class="version-badge"
+            >{{ t("version") }} v{{ appVersion }}</span
+          >
+        </div>
+      </div>
+      <p>{{ t("productDescription") }}</p>
+    </section>
+
+    <section
+      class="about-update-panel"
+      :aria-busy="checking || !!updateProgress"
+    >
+      <div class="about-update-heading">
+        <div class="about-update-status" role="status" aria-live="polite">
+          <h3>{{ t("softwareUpdate") }}</h3>
+          <p>
+            {{
+              checking
+                ? t("checking")
+                : updateError
+                  ? t("updateCheckFailed")
+                  : update?.available
+                    ? t("newVersion", { version: update.latest })
+                    : update
+                      ? t("upToDate")
+                      : t("updateHelp")
+            }}
+          </p>
         </div>
         <button
           class="button secondary"
           :disabled="checking || !!updateProgress"
           @click="check(true)"
         >
-          <RefreshCw :size="14" :class="{ spinning: checking }" />{{
-            t(checking ? "checking" : "checkUpdate")
-          }}
+          <RefreshCw
+            :size="14"
+            :class="{ spinning: checking }"
+            aria-hidden="true"
+          />{{ t("checkUpdate") }}
         </button>
       </div>
-      <label class="about-description">
-        {{ t("updateSource") }}
-        <select v-model="updateSource" :disabled="checking || !!updateProgress">
-          <option value="auto">{{ t("updateSourceAuto") }}</option>
-          <option value="gitee">Gitee</option>
-          <option value="github">GitHub</option>
-        </select>
-      </label>
-      <p class="about-description">{{ t("productDescription") }}</p>
-      <div v-if="update?.available || updateProgress" class="update-result">
-        <span v-if="update?.available" role="status">{{
-          t("newVersion", { version: update.latest })
-        }}</span>
+      <p v-if="updateError" class="about-update-error" role="alert">
+        {{ updateError }}
+      </p>
+      <div class="about-source-row">
+        <div>
+          <h3>{{ t("updateSource") }}</h3>
+          <p>{{ t("updateSourceHelp") }}</p>
+        </div>
+        <div
+          class="source-options"
+          role="group"
+          :aria-label="t('updateSource')"
+        >
+          <button
+            v-for="source in ['auto', 'gitee', 'github'] as const"
+            :key="source"
+            :aria-pressed="updateSource === source"
+            :disabled="checking || !!updateProgress"
+            @click="updateSource = source"
+          >
+            {{
+              source === "auto"
+                ? t("auto")
+                : source === "gitee"
+                  ? "Gitee"
+                  : "GitHub"
+            }}
+          </button>
+        </div>
+      </div>
+      <div
+        v-if="update?.available || updateProgress"
+        class="about-update-actions"
+      >
         <button
           v-if="update?.canInstall || updateProgress"
           class="button primary"
           :disabled="!!updateProgress"
           @click="installUpdate(updateSource, update!.latest)"
         >
-          <Download :size="14" />{{
+          <Download :size="14" aria-hidden="true" />{{
             t(
               updateProgress?.installing
                 ? "installingUpdate"
@@ -364,7 +413,7 @@ watch(tab, (value) => {
           class="button secondary"
           @click="link('download')"
         >
-          <ExternalLink :size="14" />{{ t("download") }}
+          <ExternalLink :size="14" aria-hidden="true" />{{ t("download") }}
         </button>
         <progress
           v-if="updateProgress && !updateProgress.installing"
@@ -373,45 +422,215 @@ watch(tab, (value) => {
           :aria-label="t('downloadingUpdate')"
         />
       </div>
-      <div class="about-actions">
+    </section>
+
+    <section class="about-community-panel">
+      <div class="about-community-heading">
+        <div>
+          <h3>{{ t("sourceRepository") }}</h3>
+          <p>{{ t("repositoryHelp") }}</p>
+        </div>
+        <span class="about-author">{{ t("author") }} · zorvilo</span>
+      </div>
+      <div class="repository-links">
+        <button class="repository-link" @click="link('gitee')">
+          <Globe :size="20" aria-hidden="true" /><span
+            ><strong>Gitee</strong><small>liuliang6666/split-route</small></span
+          ><ExternalLink :size="14" aria-hidden="true" />
+        </button>
+        <button class="repository-link" @click="link('github')">
+          <Github :size="20" aria-hidden="true" /><span
+            ><strong>GitHub</strong><small>zorvilo/SplitRoute</small></span
+          ><ExternalLink :size="14" aria-hidden="true" />
+        </button>
+      </div>
+      <div class="about-resource-links">
         <button class="button secondary" @click="link('website')">
-          <Globe :size="14" />{{ t("homepage") }}
+          <Globe :size="14" aria-hidden="true" />{{ t("homepage") }}
         </button>
         <button class="button secondary" @click="link('changelog')">
-          <ExternalLink :size="14" />{{ t("changelog") }}
+          <ExternalLink :size="14" aria-hidden="true" />{{ t("changelog") }}
         </button>
         <button class="button secondary" @click="link('issues')">
-          <MessageSquare :size="14" />{{ t("feedback") }}
+          <MessageSquare :size="14" aria-hidden="true" />{{ t("feedback") }}
         </button>
       </div>
-      <div v-if="showStar" class="about-support">
-        <Star :size="20" class="support-star" />
-        <p>{{ t("star") }}</p>
-        <button class="button secondary" @click="link('github')">
-          <Github :size="14" />{{ t("giveStar") }}
-        </button>
-        <button
-          class="about-dismiss"
-          :aria-label="t('dismissStar')"
-          @click="showStar = false"
-        >
-          <X :size="14" />
-        </button>
-      </div>
-    </div>
-    <dl class="about-project-info">
-      <div>
-        <dt>{{ t("author") }}</dt>
-        <dd>zorvilo</dd>
-      </div>
-      <div>
-        <dt>{{ t("sourceRepository") }}</dt>
-        <dd>
-          <button @click="link('github')">
-            zorvilo/SplitRoute <ExternalLink :size="12" />
-          </button>
-        </dd>
-      </div>
-    </dl>
+    </section>
   </section>
 </template>
+
+<style scoped>
+.about-page {
+  display: grid;
+  gap: 18px;
+}
+.about-page .button {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.about-identity {
+  padding: 8px 4px 2px;
+}
+.about-identity > p {
+  color: var(--muted);
+  margin: 14px 0 0;
+  line-height: 1.65;
+}
+.about-update-panel,
+.about-community-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  background: var(--surface);
+}
+h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.about-update-heading,
+.about-community-heading,
+.about-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.about-update-status p,
+.about-source-row p,
+.about-community-heading p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.about-update-heading > button {
+  flex-shrink: 0;
+}
+.about-source-row {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.source-options {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--quiet);
+  gap: 3px;
+}
+.source-options button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 5px 14px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.source-options button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--blue);
+  box-shadow: 0 1px 3px #00000012;
+}
+.source-options button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.about-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 18px;
+}
+.about-update-actions progress {
+  flex-basis: 100%;
+  width: 100%;
+  accent-color: var(--blue);
+}
+.about-update-error {
+  color: #d14343;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.about-author {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.repository-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.repository-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  min-width: 0;
+}
+.repository-link:hover {
+  background: var(--quiet);
+  border-color: var(--blue);
+}
+.repository-link span {
+  flex: 1;
+  min-width: 0;
+}
+.repository-link strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.repository-link small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.about-resource-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.source-options button:focus-visible,
+.repository-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .about-source-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .repository-links {
+    grid-template-columns: 1fr;
+  }
+  .about-community-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+</style>

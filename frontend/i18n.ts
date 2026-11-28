@@ -565,6 +565,30 @@ const messages = {
     "Dismiss Star reminder",
     "Star の案内を閉じる",
   ],
+  softwareUpdate: [
+    "软件更新",
+    "軟體更新",
+    "Software updates",
+    "ソフトウェア更新",
+  ],
+  updateCheckFailed: [
+    "暂时无法检查更新",
+    "暫時無法檢查更新",
+    "Unable to check for updates",
+    "更新を確認できません",
+  ],
+  updateSourceHelp: [
+    "自动模式优先 Gitee，检查失败时尝试 GitHub。",
+    "自動模式優先 Gitee，檢查失敗時嘗試 GitHub。",
+    "Auto checks Gitee first, then GitHub if the check fails.",
+    "自動では Gitee を優先し、確認失敗時に GitHub を試します。",
+  ],
+  repositoryHelp: [
+    "查看源码与反馈问题，欢迎 Star 支持。",
+    "查看原始碼與回報問題，歡迎 Star 支持。",
+    "Explore the code, report issues, or support us with a star.",
+    "ソースの閲覧や問題の報告、Star で応援できます。",
+  ],
   updateSource: ["更新来源", "更新來源", "Update source", "更新元"],
   updateSourceAuto: [
     "自动（优先 Gitee）",

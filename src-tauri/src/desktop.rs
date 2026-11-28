@@ -188,6 +188,7 @@ pub fn open_project_link(target: String) -> crate::domain::AppResult<()> {
     };
     let url = match target.as_str() {
         "issues" => "https://github.com/zorvilo/SplitRoute/issues",
+        "gitee" => "https://gitee.com/liuliang6666/split-route",
         "github" => "https://github.com/zorvilo/SplitRoute",
         "website" => "https://github.com/zorvilo/SplitRoute#readme",
         "changelog" => "https://github.com/zorvilo/SplitRoute/releases",

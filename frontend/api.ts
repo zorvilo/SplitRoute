@@ -268,7 +268,8 @@ export const api = {
    * @author lhy
    */
   openLink: (
-    target: "github" | "website" | "changelog" | "download" | "issues",
+    target:
+      "gitee" | "github" | "website" | "changelog" | "download" | "issues",
   ) => invoke<void>("open_project_link", { target }),
   /**
    * 请求后端查询最新正式发布，不自动下载或安装。
