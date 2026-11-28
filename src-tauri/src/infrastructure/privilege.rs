@@ -45,15 +45,12 @@ pub fn require_admin() -> AppResult<()> {
 /// - `app`：当前桌面应用句柄。
 ///
 /// # 错误
-/// 配置无效、无法启动管理员实例或用户取消授权时返回错误；取消使用约定标识。
+/// 无法启动管理员实例或用户取消授权时返回错误；取消使用约定标识。
 ///
 /// # 作者
 /// lhy
 #[tauri::command]
-pub async fn restart_as_admin(
-    config: Option<crate::domain::Config>,
-    app: tauri::AppHandle,
-) -> AppResult<()> {
+pub async fn restart_as_admin(app: tauri::AppHandle) -> AppResult<()> {
     tauri::async_runtime::spawn_blocking(move || {
         use windows::{
             core::PCWSTR,
@@ -64,17 +61,6 @@ pub async fn restart_as_admin(
         };
         if require_admin().is_ok() {
             return Ok(());
-        }
-        if let Some(config) = config {
-            use crate::application::Network;
-            crate::domain::plan(
-                &config,
-                &crate::infrastructure::network::WindowsNetwork.adapters()?,
-            )?;
-            crate::infrastructure::storage::FileJournal::new()?.save_config(
-                &config,
-                &crate::infrastructure::network::WindowsNetwork.boot_id()?,
-            )?;
         }
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let verb: Vec<u16> = "runas".encode_utf16().chain(Some(0)).collect();

@@ -53,6 +53,22 @@ pub fn show_after_page_load(webview: &tauri::Webview, payload: &PageLoadPayload<
         shown.store(false, Ordering::Relaxed);
     }
 }
+/// 撤销成功后退出，失败时保留窗口以便继续处理。
+fn exit(app: &tauri::AppHandle) -> AppResult<()> {
+    let state = app.state::<crate::commands::AppState>();
+    let mut service = state.0.lock().map_err(|_| "分流状态异常")?;
+    service.restore()?;
+    app.exit(0);
+    Ok(())
+}
+
+fn request_exit(app: &tauri::AppHandle) {
+    if let Err(error) = exit(app) {
+        show(app);
+        let _ = app.emit("routing-exit-failed", error);
+    }
+}
+
 /// 按界面语言创建托盘的打开与退出菜单。
 ///
 /// # 作者
@@ -95,7 +111,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
-            "exit" => app.exit(0),
+            "exit" => request_exit(app),
             _ => (),
         })
         .on_tray_icon_event(|tray, event| {
@@ -134,7 +150,10 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                         api.prevent_close();
                         let _ = window.hide();
                     }
-                    Some(false) => (),
+                    Some(false) => {
+                        api.prevent_close();
+                        request_exit(window.app_handle());
+                    }
                 }
             }
         });
@@ -169,7 +188,7 @@ pub async fn finish_window_close(
     if to_tray {
         window.hide().map_err(|e| e.to_string())?;
     } else {
-        window.app_handle().exit(0);
+        exit(window.app_handle())?;
     }
     Ok(())
 }

@@ -16,12 +16,8 @@ import {
   DialogDescription,
   DialogClose,
 } from "reka-ui";
-import { api, adminRequired, type Config } from "../api";
+import { api, adminRequired } from "../api";
 import { t } from "../i18n";
-const props = defineProps<{
-  /** 当前分流配置。 */
-  config: Config;
-}>();
 const open = ref(false),
   pending = ref(false),
   error = ref("");
@@ -37,7 +33,7 @@ function show() {
 onMounted(() => adminRequired.addEventListener("required", show));
 onUnmounted(() => adminRequired.removeEventListener("required", show));
 /**
- * 提交完整有效配置并请求管理员重启，取消或失败时展示通知。
+ * 请求管理员重启，取消或失败时展示通知。
  *
  * @author lhy
  */
@@ -46,15 +42,7 @@ async function restart() {
   pending.value = true;
   error.value = "";
   try {
-    await api.restartAsAdmin(
-      props.config.internalId &&
-        props.config.externalId &&
-        props.config.cidr &&
-        props.config.internalGateway &&
-        props.config.externalGateway
-        ? { ...props.config }
-        : null,
-    );
+    await api.restartAsAdmin();
   } catch (e) {
     error.value =
       String(e) === "ELEVATION_CANCELLED" ? t("adminCancelled") : String(e);

@@ -5,6 +5,10 @@
  * @author lhy
  */
 
+import { isTauri } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { adminRequired } from "./api";
+import { notify } from "./notifications";
 import { onMounted, onUnmounted, ref } from "vue";
 import {
   RefreshCw,
@@ -46,6 +50,9 @@ const {
   act,
   initialize,
 } = useRouting();
+function requestAdmin() {
+  adminRequired.dispatchEvent(new Event("required"));
+}
 const manualChecking = ref(false);
 /**
  * 执行用户发起的状态复查，单独标识按钮动画并避免重复请求。
@@ -102,7 +109,15 @@ function onFocus() {
   if (initialized.value && !busy.value && page.value !== "settings")
     void act("refresh", true);
 }
+let unlistenExit: UnlistenFn | undefined;
 onMounted(() => {
+  if (isTauri())
+    void listen<string>("routing-exit-failed", ({ payload }) => {
+      notify(payload, "error");
+      void checkNetwork();
+    }).then((unlisten) => {
+      unlistenExit = unlisten;
+    });
   void initialize();
   void loadPreferences();
   networkTimer = setInterval(() => {
@@ -111,13 +126,14 @@ onMounted(() => {
   window.addEventListener("focus", onFocus);
 });
 onUnmounted(() => {
+  unlistenExit?.();
   window.removeEventListener("focus", onFocus);
   if (networkTimer) clearInterval(networkTimer);
 });
 </script>
 <template>
   <AppNotifications />
-  <AdminPrompt :config="config" />
+  <AdminPrompt />
   <WindowClosePrompt />
   <EnableSummary
     v-model:open="summaryOpen"
@@ -220,6 +236,12 @@ onUnmounted(() => {
             t("tooFew", { count: data.adapters.length })
           }}
         </div>
+        <div v-if="initialized && data.isAdmin === false" class="notice">
+          <CircleAlert :size="17" />{{ t("adminRequired") }}
+          <button class="button secondary" @click="requestAdmin">
+            {{ t("adminRestart") }}
+          </button>
+        </div>
         <div class="network-list">
           <NetworkCard
             :offline-name="adapterNames[config.internalId]"
@@ -227,7 +249,7 @@ onUnmounted(() => {
             :selected="config.internalId"
             :gateway="config.internalGateway"
             :adapters="data.adapters"
-            :disabled="busy || data.pending"
+            :disabled="busy || data.pending || data.isAdmin === false"
             @select="select('internal', $event)"
             @gateway="config.internalGateway = $event"
           >
@@ -238,7 +260,7 @@ onUnmounted(() => {
                   id="internal-subnet"
                   v-model="config.cidr"
                   :aria-label="t('internalSubnet')"
-                  :disabled="busy || data.pending"
+                  :disabled="busy || data.pending || data.isAdmin === false"
                   :readonly="subnetMode === 'auto'"
                   spellcheck="false"
                   :placeholder="
@@ -260,14 +282,14 @@ onUnmounted(() => {
                   <button
                     type="button"
                     :aria-pressed="subnetMode === 'auto'"
-                    :disabled="busy || data.pending"
+                    :disabled="busy || data.pending || data.isAdmin === false"
                     @click="setSubnetMode('auto')"
                   >
                     {{ t("auto") }}</button
                   ><button
                     type="button"
                     :aria-pressed="subnetMode === 'manual'"
-                    :disabled="busy || data.pending"
+                    :disabled="busy || data.pending || data.isAdmin === false"
                     @click="setSubnetMode('manual')"
                   >
                     {{ t("manual") }}
@@ -282,7 +304,7 @@ onUnmounted(() => {
             :selected="config.externalId"
             :gateway="config.externalGateway"
             :adapters="data.adapters"
-            :disabled="busy || data.pending"
+            :disabled="busy || data.pending || data.isAdmin === false"
             @select="select('external', $event)"
             @gateway="config.externalGateway = $event"
           />

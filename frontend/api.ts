@@ -68,14 +68,14 @@ export interface Snapshot {
   adapters: Adapter[];
   /** 系统读取的 IPv4 路由列表。 */
   routes: Route[];
-  /** 是否存在本次开机的待撤销变更。 */
+  /** 是否存在本次进程的待撤销变更。 */
   pending: boolean;
   /** 后端根据实际网络判定的状态。 */
   routingStatus: "inactive" | "active" | "changed" | "unknown";
   /** 分流配置；快照中可为空。 */
   config: Config | null;
-  /** 配置读取等过程中的异常提示。 */
-  warning?: string | null;
+  /** 当前进程是否具有管理员权限。 */
+  isAdmin?: boolean;
 }
 /**
  * 界面、窗口行为和连通检测偏好。
@@ -210,13 +210,11 @@ export const api = {
   finishWindowClose: (toTray: boolean, remember: boolean) =>
     invoke<void>("finish_window_close", { toTray, remember }),
   /**
-   * 请求后端保存有效配置并通过系统授权重启，不自动执行路由操作。
+   * 请求后端通过系统授权重启，不自动执行路由操作。
    *
-   * @param config 当前分流配置，空值表示不保存配置
    * @author lhy
    */
-  restartAsAdmin: (config: Config | null) =>
-    invoke<void>("restart_as_admin", { config }),
+  restartAsAdmin: () => invoke<void>("restart_as_admin", {}),
   /**
    * 请求检测内外网目标，浏览器预览中拒绝真实探测。
    *
@@ -237,7 +235,6 @@ export const api = {
   /**
    * 提交当前配置并请求启用分流，由后端执行校验与写入。
    *
-   * @param config 当前分流配置，空值表示不保存配置
    * @author lhy
    */
   enable: (config: Config) => privilegedInvoke<void>("enable", { config }),

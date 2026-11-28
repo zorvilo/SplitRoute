@@ -87,31 +87,6 @@ impl Drop for Table {
     }
 }
 impl Network for WindowsNetwork {
-    /// 读取当前开机标识，用于阻止重启后执行旧撤销记录。
-    ///
-    /// # 作者
-    /// lhy
-    fn boot_id(&self) -> AppResult<String> {
-        use windows::Wdk::System::SystemInformation::{
-            NtQuerySystemInformation, SYSTEM_INFORMATION_CLASS,
-        };
-        // Windows 10/11 的开机环境信息以本次启动的 GUID 开头。
-        let mut data = [0u64; 4];
-        let mut size = 0;
-        let result = unsafe {
-            NtQuerySystemInformation(
-                SYSTEM_INFORMATION_CLASS(90),
-                data.as_mut_ptr().cast(),
-                32,
-                &mut size,
-            )
-        };
-        if result.0 < 0 || size < 16 {
-            return Err("无法读取本次开机标识，已停止路由操作".into());
-        }
-        Ok(format!("{:016x}{:016x}", data[0], data[1]))
-    }
-
     /// 读取当前可用的 IPv4 网卡信息。
     ///
     /// # 返回
@@ -260,7 +235,6 @@ mod tests {
     #[test]
     fn reads_real_network_without_modifying() {
         let n = WindowsNetwork;
-        assert_eq!(n.boot_id().unwrap(), n.boot_id().unwrap());
         let a = n.adapters().unwrap();
         let r = n.routes().unwrap();
         for a in a {

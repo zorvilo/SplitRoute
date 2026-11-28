@@ -62,17 +62,38 @@ export function useRouting() {
       const id = kind === "internal" ? config.internalId : config.externalId;
       return id && !data.value.adapters.some((a) => a.id === id);
     });
-    return missing.length
-      ? t("selectedAdapterUnavailable", {
-          names: missing
-            .map((kind) => {
-              const id =
-                kind === "internal" ? config.internalId : config.externalId;
-              return `${t(kind)} ${adapterNames[id] || id}`;
-            })
-            .join("、"),
-        })
-      : t("networkChanged");
+    if (missing.length)
+      return t("selectedAdapterUnavailable", {
+        names: missing
+          .map((kind) => {
+            const id =
+              kind === "internal" ? config.internalId : config.externalId;
+            return `${t(kind)} ${adapterNames[id] || id}`;
+          })
+          .join("、"),
+      });
+    const routes = data.value.routes;
+    if (
+      !routes.some(
+        (r) =>
+          r.interface === config.internalId &&
+          `${r.network}/${r.prefix}` === config.cidr &&
+          r.gateway === config.internalGateway,
+      )
+    )
+      return t("internalRouteMissing");
+    if (
+      !routes.some(
+        (r) =>
+          r.prefix === 0 &&
+          r.interface === config.externalId &&
+          r.gateway === config.externalGateway,
+      )
+    )
+      return t("externalRouteMissing");
+    if (routes.some((r) => r.prefix === 0 && r.interface === config.internalId))
+      return t("internalDefaultReturned");
+    return t("networkChanged");
   });
   const networkNotice = ref<"networkChanged" | "networkCheckFailed" | "">("");
   let changedSince: number | null = null;
@@ -115,10 +136,7 @@ export function useRouting() {
   }
   const messageKey = ref<MessageKey>("initialMessage");
   const messageValues = ref<Record<string, string | number>>({});
-  const warningMessage = ref("");
-  const message = computed(
-    () => warningMessage.value || t(messageKey.value, messageValues.value),
-  );
+  const message = computed(() => t(messageKey.value, messageValues.value));
   const subnetMode = ref<"auto" | "manual">("auto");
   const suggestedSubnet = computed(() =>
     privateNetworkFromAddress(
@@ -143,6 +161,7 @@ export function useRouting() {
     () =>
       initialized.value &&
       !busy.value &&
+      data.value.isAdmin !== false &&
       !data.value.pending &&
       data.value.routingStatus !== "active" &&
       data.value.routingStatus !== "unknown" &&
@@ -193,9 +212,6 @@ export function useRouting() {
       subnetMode.value =
         config.cidr === suggestedSubnet.value ? "auto" : "manual";
     }
-    if (next.warning && next.warning !== warningMessage.value)
-      notify(next.warning, "error");
-    warningMessage.value = next.warning || "";
     for (const kind of ["internal", "external"] as const) {
       const id = kind === "internal" ? config.internalId : config.externalId;
       // 有待撤销记录时保留接口标识，断线后才能继续显示原配置并核对恢复。
@@ -221,7 +237,6 @@ export function useRouting() {
     if (busy.value) return;
     busy.value = true;
     error.value = "";
-    warningMessage.value = "";
     try {
       if (action === "enable") {
         await api.enable({ ...config });

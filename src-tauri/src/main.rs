@@ -35,12 +35,10 @@ fn main() {
         }))
         .on_page_load(desktop::show_after_page_load)
         .setup(|app| {
-            let journal =
-                infrastructure::storage::FileJournal::new().map_err(std::io::Error::other)?;
             app.manage(commands::AppState(std::sync::Mutex::new(
                 application::Service {
                     network: infrastructure::network::WindowsNetwork,
-                    journal,
+                    journal: application::Memory::default(),
                 },
             )));
             let preferences = settings::Preferences::load().map_err(std::io::Error::other)?;

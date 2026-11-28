@@ -44,10 +44,10 @@ it("requests an elevation dialog only for explicit permission errors", async () 
  *
  * @author lhy
  */
-it("passes only the configuration to the fixed restart command", async () => {
+it("restarts through a fixed command without persisting configuration", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(undefined);
-  await api.restartAsAdmin(null);
-  expect(invoke).toHaveBeenCalledWith("restart_as_admin", { config: null });
+  await api.restartAsAdmin();
+  expect(invoke).toHaveBeenCalledWith("restart_as_admin", {});
 });
 
 it("passes the selected update source to the updater", async () => {

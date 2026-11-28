@@ -58,7 +58,7 @@ describe("routing state", () => {
     });
     const r = useRouting();
     await r.initialize();
-    expect(r.status.value).toBe("配置已变化");
+    expect(r.status.value).toBe("分流异常");
     expect(r.data.value.pending).toBe(true);
     expect(r.canEnable.value).toBe(false);
     vi.mocked(api.snapshot).mockResolvedValue({

@@ -228,7 +228,7 @@ pub async fn install_update(
             return Err("安装位置已改变，请重新打开安装版再更新".into());
         }
         let routing = app.state::<crate::commands::AppState>();
-        let _routing_guard = routing
+        let mut routing_guard = routing
             .0
             .try_lock()
             .map_err(|_| "请在分流操作完成后重试更新")?;
@@ -237,6 +237,9 @@ pub async fn install_update(
             .0
             .try_lock()
             .map_err(|_| "请在设置保存完成后重试更新")?;
+        routing_guard
+            .restore()
+            .map_err(|e| format!("安装前停止分流失败：{e}"))?;
         let _ = progress.send(UpdateProgress {
             downloaded,
             total: Some(downloaded),

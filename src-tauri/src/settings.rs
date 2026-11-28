@@ -6,7 +6,7 @@
 use crate::infrastructure::startup;
 use crate::{
     domain::AppResult,
-    infrastructure::storage::{atomic, FileJournal},
+    infrastructure::storage::{atomic, AppData},
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -79,7 +79,7 @@ impl Preferences {
     /// # 作者
     /// lhy
     pub fn load() -> AppResult<Self> {
-        let path = FileJournal::new()?.root.join("preferences.json");
+        let path = AppData::new()?.root.join("preferences.json");
         if !path.try_exists().map_err(|e| e.to_string())? {
             return Ok(Self::default());
         }
@@ -95,7 +95,7 @@ impl Preferences {
     pub fn save(&self) -> AppResult<()> {
         self.validate()?;
         atomic(
-            &FileJournal::new()?.root.join("preferences.json"),
+            &AppData::new()?.root.join("preferences.json"),
             &serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?,
         )
     }

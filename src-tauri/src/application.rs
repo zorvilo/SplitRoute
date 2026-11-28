@@ -4,18 +4,13 @@
 //! lhy
 
 use crate::domain::{plan, Adapter, AppResult, Config, Route};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// 网络操作边界，隔离 Windows 实现与测试替身。
 ///
 /// # 作者
 /// lhy
 pub trait Network {
-    /// 读取当前开机标识，用于阻止重启后执行旧撤销记录。
-    ///
-    /// # 作者
-    /// lhy
-    fn boot_id(&self) -> AppResult<String>;
     /// 读取当前可用的 IPv4 网卡信息。
     ///
     /// # 作者
@@ -41,21 +36,19 @@ pub trait Network {
 ///
 /// # 作者
 /// lhy
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct Change {
     /// 本条变更涉及的路由。
     pub route: Route,
     /// 是否由本次操作新增；否则为本次移除。
     pub added: bool,
 }
-/// 绑定本次开机标识的配置、网卡环境与待撤销变更。
+/// 当前进程的分流配置、网卡环境与待撤销变更。
 ///
 /// # 作者
 /// lhy
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct Recovery {
-    /// 创建记录时的 Windows 开机标识。
-    pub boot_id: String,
     /// 保存的有效分流配置。
     pub config: Config,
     /// 启用时保存的两张接口及其 IPv4 环境。
@@ -128,18 +121,14 @@ fn same_environment(record: &Recovery, current: &[Adapter]) -> bool {
     })
 }
 impl<N: Network, J: Journal> Service<N, J> {
-    /// 只返回当前开机中仍有待撤销变更的记录。
+    /// 只返回当前进程中仍有待撤销变更的记录。
     ///
     /// # 作者
     /// lhy
     pub fn current_record(&self) -> AppResult<Option<Recovery>> {
-        let boot = self.network.boot_id()?;
-        Ok(self
-            .journal
-            .load()?
-            .filter(|r| r.boot_id == boot && !r.changes.is_empty()))
+        Ok(self.journal.load()?.filter(|r| !r.changes.is_empty()))
     }
-    /// 判断当前开机是否存在尚未撤销的记录。
+    /// 判断当前进程是否存在尚未撤销的记录。
     ///
     /// # 作者
     /// lhy
@@ -200,7 +189,7 @@ impl<N: Network, J: Journal> Service<N, J> {
     /// lhy
     pub fn enable(&mut self, config: &Config) -> AppResult<()> {
         if self.pending()? {
-            return Err("请先撤销本次修改再启用".into());
+            return Err("请先停止分流再启用".into());
         }
         let adapters = self.network.adapters()?;
         let mut desired = plan(config, &adapters)?;
@@ -235,7 +224,6 @@ impl<N: Network, J: Journal> Service<N, J> {
             }
         }
         let record = Recovery {
-            boot_id: self.network.boot_id()?,
             config: config.clone(),
             adapters: adapters
                 .into_iter()
@@ -338,40 +326,39 @@ impl<N: Network, J: Journal> Service<N, J> {
     }
 }
 
+/// 当前进程的内存撤销记录存储。
+///
+/// # 作者
+/// lhy
+#[derive(Default)]
+pub struct Memory(Option<Recovery>);
+impl Journal for Memory {
+    /// 读取内存中的撤销记录。
+    ///
+    /// # 作者
+    /// lhy
+    fn load(&self) -> AppResult<Option<Recovery>> {
+        Ok(self.0.clone())
+    }
+    /// 替换内存中的撤销记录。
+    ///
+    /// # 作者
+    /// lhy
+    fn save(&mut self, r: Option<&Recovery>) -> AppResult<()> {
+        self.0 = r.cloned();
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::tests::fixture;
-    /// 测试使用的内存撤销记录存储。
-    ///
-    /// # 作者
-    /// lhy
-    #[derive(Default)]
-    struct Memory(Option<Recovery>);
-    impl Journal for Memory {
-        /// 读取测试内存中的撤销记录。
-        ///
-        /// # 作者
-        /// lhy
-        fn load(&self) -> AppResult<Option<Recovery>> {
-            Ok(self.0.clone())
-        }
-        /// 替换测试内存中的撤销记录。
-        ///
-        /// # 作者
-        /// lhy
-        fn save(&mut self, r: Option<&Recovery>) -> AppResult<()> {
-            self.0 = r.cloned();
-            Ok(())
-        }
-    }
-    /// 支持模拟写入失败和开机变化的网络测试替身。
+    /// 支持模拟写入失败和路由变化的网络测试替身。
     ///
     /// # 作者
     /// lhy
     struct Fake {
-        /// 测试网络模拟的开机标识。
-        boot: String,
         /// 启用时保存的两张接口及其 IPv4 环境。
         adapters: Vec<Adapter>,
         /// 测试网络中的路由条目列表。
@@ -380,13 +367,6 @@ mod tests {
         fail_once: bool,
     }
     impl Network for Fake {
-        /// 返回测试网络的模拟开机标识。
-        ///
-        /// # 作者
-        /// lhy
-        fn boot_id(&self) -> AppResult<String> {
-            Ok(self.boot.clone())
-        }
         /// 返回测试网络中的接口快照。
         ///
         /// # 作者
@@ -440,7 +420,6 @@ mod tests {
             c,
             Service {
                 network: Fake {
-                    boot: "boot-a".into(),
                     adapters: a,
                     rows: old.clone(),
                     fail_once: false,
@@ -518,10 +497,10 @@ mod tests {
     /// # 作者
     /// lhy
     #[test]
-    fn reboot_does_not_replay_old_routes() {
+    fn new_process_does_not_replay_old_routes() {
         let (c, mut s, old) = setup();
         s.enable(&c).unwrap();
-        s.network.boot = "boot-b".into();
+        s.journal = Memory::default();
         s.network.rows = old.clone();
         assert!(!s.pending().unwrap());
         s.restore().unwrap();

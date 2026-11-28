@@ -4,7 +4,7 @@ A lightweight Windows dual-adapter routing tool for using a private network and 
 
 [简体中文](README.md) | **English**
 
-[Download v1.0.4](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.4) · [Quick start](#quick-start) · [Network behavior](#network-behavior) · [Report an issue](https://github.com/zorvilo/SplitRoute/issues)
+[Download v1.0.6](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.6) · [Quick start](#quick-start) · [Network behavior](#network-behavior) · [Report an issue](https://github.com/zorvilo/SplitRoute/issues)
 
 ![SplitRoute routing configuration](assets/images/routing-en.png)
 
@@ -28,7 +28,7 @@ You need two usable network interfaces and correct gateway settings. SplitRoute 
 
 ## Download and requirements
 
-The current version is **1.0.4**. Get the Windows x64 installer or standalone executable from the [download page](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.4), or run from source using the [development guide](#development-guide).
+The current version is **1.0.6**. Get the Windows x64 installer or standalone executable from the [download page](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.6), or run from source using the [development guide](#development-guide).
 
 Future versions will appear in [GitHub Releases](https://github.com/zorvilo/SplitRoute/releases). Do not distribute the development EXE by itself: it depends on a local development server.
 
@@ -38,8 +38,8 @@ Requires Windows 10/11 and Microsoft Edge WebView2 Runtime. The installer is con
 
 1. **Connect both networks**: select the private-network and internet adapters on the routing page.
 2. **Review the configuration**: check both gateways and the destination subnet that should use the private network.
-3. **Enable routing**: review the summary and confirm. When running without administrator permission, use the elevation prompt to restart as administrator, then confirm the operation again.
-4. **Check the state**: inspect actual routes on the Routes page. Use the undo action when you need to revert this session's recorded changes.
+3. **Enable routing**: review the summary and confirm. When running without administrator permission, use the prompt to reopen as administrator before choosing adapters.
+4. **Check the state**: inspect actual routes on the Routes page. Use **Stop routing** when you need to revert this session's recorded changes.
 
 ### Automatic subnet rules
 
@@ -88,7 +88,7 @@ These screenshots show the English UI. Window titles and adapter names may remai
 
 | Question                                                         | Behavior                                                                                                                                                                                                |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Does closing the app restore the network?                        | No. Temporary routes stay active after the app exits. To revert them, click **Undo changes** first.                                                                                                     |
+| Does closing the app restore the network?                        | Routing continues in the tray. On exit, SplitRoute undoes its route changes and stays open if undo fails.                                                                                               |
 | Does routing survive a reboot?                                   | SplitRoute does not write persistent routes. Windows and other network software rebuild routes after reboot. Check again and enable routing if needed. Old undo records are not replayed automatically. |
 | How is the state determined after reopening?                     | The app reads actual adapters and routes instead of relying only on a previous enable record.                                                                                                           |
 | Does undo reset all network settings?                            | No. It only undoes changes recorded during the current Windows boot. Changes to adapters, IPs, gateways or affected routes may stop undo to avoid overwriting other modifications.                      |
@@ -96,7 +96,7 @@ These screenshots show the English UI. Window titles and adapter names may remai
 | Will the app automatically enable routing after a disconnection? | No. While running, the app checks relevant state and shows alerts. After reconnection it verifies the state and only shows normal status when it matches.                                               |
 | Does launch at login enable routing?                             | No. It only starts the application after signing in to Windows.                                                                                                                                         |
 
-Files are stored under `%LOCALAPPDATA%/SplitRoute`: `config.json` contains routing configuration, `recovery.json` contains undo records, and `preferences.json` contains preferences. Do not delete the undo record if you need to retain the ability to undo recorded changes.
+Routing choices and undo records stay in memory. Preferences are saved to `%LOCALAPPDATA%/SplitRoute/preferences.json`. Stop routing in the old version before upgrading. If the old app has crashed and left routes behind, restart Windows.
 
 ## Connectivity checks
 
