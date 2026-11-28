@@ -4,7 +4,7 @@
 
 **简体中文** | [English](README.en.md)
 
-[下载 v1.0.4](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.4) · [快速开始](#快速开始) · [网络行为](#网络行为) · [反馈问题](https://github.com/zorvilo/SplitRoute/issues)
+[下载 v1.0.5](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.5) · [快速开始](#快速开始) · [网络行为](#网络行为) · [反馈问题](https://github.com/zorvilo/SplitRoute/issues)
 
 ![SplitRoute 分流配置界面](assets/images/routing.png)
 
@@ -28,7 +28,7 @@ SplitRoute 将指定 IPv4 网段交给内网出口，其余 IPv4 流量默认交
 
 ## 下载与运行环境
 
-当前版本为 **1.0.4**。前往 [下载页面](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.4) 获取 Windows x64 安装包或直接运行版，也可按照下方[开发指南](#开发指南)从源码运行。
+当前版本为 **1.0.5**。前往 [下载页面](https://github.com/zorvilo/SplitRoute/releases/tag/v1.0.5) 获取 Windows x64 安装包或直接运行版，也可按照下方[开发指南](#开发指南)从源码运行。
 
 后续发布可在 [GitHub Releases](https://github.com/zorvilo/SplitRoute/releases) 查看。不要将开发目录中的 EXE 单独复制到其他电脑使用，它依赖本地开发服务。
 
