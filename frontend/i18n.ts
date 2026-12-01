@@ -509,6 +509,19 @@ const messages = {
   ],
   askOnClose: ["每次询问", "每次詢問", "Ask every time", "毎回確認"],
   hideToTray: ["隐藏到托盘", "隱藏至系統匣", "Hide to tray", "トレイに隠す"],
+  exitRestoreFailed: [
+    "无法完整撤销分流",
+    "無法完整復原分流",
+    "Could not fully restore routes",
+    "ルートを完全に復元できません",
+  ],
+  exitRestoreFailedHint: [
+    "未恢复的临时路由可通过重启电脑清除。仍要退出吗？",
+    "未復原的臨時路由可透過重新啟動電腦清除。仍要結束嗎？",
+    "Restart your computer to clear remaining temporary routes. Exit anyway?",
+    "残った一時ルートはパソコンの再起動で消去できます。終了しますか？",
+  ],
+  exitAnyway: ["仍然退出", "仍然結束", "Exit anyway", "終了する"],
   exitProgram: ["退出程序", "結束程式", "Exit app", "アプリを終了"],
   trayHint: [
     "隐藏后可从系统托盘重新打开。",

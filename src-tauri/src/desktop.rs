@@ -170,7 +170,12 @@ pub async fn finish_window_close(
     window: tauri::WebviewWindow,
     to_tray: bool,
     remember: bool,
+    force: Option<bool>,
 ) -> AppResult<()> {
+    if force == Some(true) {
+        window.app_handle().exit(0);
+        return Ok(());
+    }
     if remember {
         let app = window.app_handle().clone();
         tauri::async_runtime::spawn_blocking(move || {
@@ -188,7 +193,7 @@ pub async fn finish_window_close(
     if to_tray {
         window.hide().map_err(|e| e.to_string())?;
     } else {
-        exit(window.app_handle())?;
+        request_exit(window.app_handle());
     }
     Ok(())
 }

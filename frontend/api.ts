@@ -207,8 +207,8 @@ export const api = {
    *
    * @author lhy
    */
-  finishWindowClose: (toTray: boolean, remember: boolean) =>
-    invoke<void>("finish_window_close", { toTray, remember }),
+  finishWindowClose: (toTray: boolean, remember: boolean, force = false) =>
+    invoke<void>("finish_window_close", { toTray, remember, force }),
   /**
    * 请求后端通过系统授权重启，不自动执行路由操作。
    *

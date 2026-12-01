@@ -27,17 +27,29 @@ import { notify } from "../notifications";
 const open = ref(false);
 const remember = ref(false);
 const pending = ref(false);
+const exitFailed = ref(false);
+let exitSubscription: Promise<UnlistenFn> | undefined;
 let subscription: Promise<UnlistenFn> | undefined;
 onMounted(() => {
   if (!isTauri()) return;
+  exitSubscription = listen("routing-exit-failed", () => {
+    exitFailed.value = true;
+    open.value = true;
+  });
+  void exitSubscription.catch((error) => notify(String(error), "error"));
   subscription = listen("window-close-choice", () => {
     if (open.value) return;
+    exitFailed.value = false;
     remember.value = false;
     open.value = true;
   });
   void subscription.catch((error) => notify(String(error), "error"));
 });
 onUnmounted(() => {
+  void exitSubscription?.then(
+    (unlisten) => unlisten(),
+    () => {},
+  );
   void subscription?.then(
     (unlisten) => unlisten(),
     () => {},
@@ -63,9 +75,18 @@ async function choose(toTray: boolean) {
   if (pending.value || settingsBusy.value) return;
   pending.value = true;
   try {
-    await api.finishWindowClose(toTray, remember.value);
+    if (exitFailed.value && toTray) {
+      open.value = false;
+      return;
+    }
+    const forcing = exitFailed.value;
+    await api.finishWindowClose(
+      toTray,
+      forcing ? false : remember.value,
+      forcing,
+    );
     if (remember.value) preferences.value.closeToTray = toTray;
-    open.value = false;
+    if (forcing || !exitFailed.value) open.value = false;
   } catch (error) {
     notify(String(error), "error");
   } finally {
@@ -93,10 +114,10 @@ async function choose(toTray: boolean) {
         <div class="close-prompt-header">
           <div>
             <DialogTitle class="summary-title">{{
-              t("closeBehavior")
+              t(exitFailed ? "exitRestoreFailed" : "closeBehavior")
             }}</DialogTitle>
             <DialogDescription class="summary-description">{{
-              t("trayHint")
+              t(exitFailed ? "exitRestoreFailedHint" : "trayHint")
             }}</DialogDescription>
           </div>
           <DialogClose
@@ -108,7 +129,7 @@ async function choose(toTray: boolean) {
           </DialogClose>
         </div>
         <div class="close-prompt-footer">
-          <div class="close-prompt-remember">
+          <div v-if="!exitFailed" class="close-prompt-remember">
             <CheckboxRoot
               id="remember-close-choice"
               v-model="remember"
@@ -127,14 +148,14 @@ async function choose(toTray: boolean) {
               :disabled="pending || settingsBusy"
               @click="choose(false)"
             >
-              {{ t("exitProgram") }}
+              {{ t(exitFailed ? "exitAnyway" : "exitProgram") }}
             </button>
             <button
               class="button primary"
               :disabled="pending || settingsBusy"
               @click="choose(true)"
             >
-              {{ t("hideToTray") }}
+              {{ t(exitFailed ? "cancelEnable" : "hideToTray") }}
             </button>
           </div>
         </div>
