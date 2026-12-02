@@ -7,7 +7,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Snapshot } from "../api";
 import { useRouting } from "./useRouting";
 vi.mock("../api", () => ({
-  api: { snapshot: vi.fn(), enable: vi.fn(), restore: vi.fn() },
+  api: {
+    snapshot: vi.fn(),
+    enable: vi.fn(),
+    restore: vi.fn(),
+    reapply: vi.fn(),
+  },
 }));
 /**
  * 构造包含双接口的初始路由快照。
@@ -46,6 +51,92 @@ beforeEach(() => {
  * @author lhy
  */
 describe("routing state", () => {
+  it("automatically recovers the original network once and does not retry failures", async () => {
+    const original = {
+      ...snapshot(true),
+      savedAdapters: snapshot().adapters,
+      routingStatus: "changed" as const,
+    };
+    vi.mocked(api.snapshot).mockResolvedValue(original);
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const r = useRouting();
+      await r.initialize();
+      await r.checkNetwork();
+      expect(api.reapply).not.toHaveBeenCalled();
+      now.mockReturnValue(4000);
+      vi.mocked(api.reapply).mockRejectedValue("route conflict");
+      await r.checkNetwork();
+      await r.checkNetwork();
+      expect(api.reapply).toHaveBeenCalledOnce();
+      expect(r.error.value).toBe("route conflict");
+      vi.mocked(api.snapshot).mockResolvedValue({
+        ...original,
+        routingStatus: "active",
+      });
+      await r.checkNetwork();
+      vi.mocked(api.snapshot).mockResolvedValue(original);
+      await r.checkNetwork();
+      now.mockReturnValue(7000);
+      vi.mocked(api.reapply).mockResolvedValue(undefined);
+      await r.checkNetwork();
+      expect(api.reapply).toHaveBeenCalledTimes(2);
+      vi.mocked(api.snapshot).mockResolvedValue(snapshot(false));
+      await r.act("restore", true);
+      await r.checkNetwork();
+      expect(api.reapply).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("waits while disconnected and leaves a changed IP for the user", async () => {
+    const original = {
+      ...snapshot(true),
+      savedAdapters: snapshot().adapters,
+      routingStatus: "changed" as const,
+    };
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      vi.mocked(api.snapshot).mockResolvedValue({ ...original, adapters: [] });
+      const r = useRouting();
+      await r.initialize();
+      now.mockReturnValue(5000);
+      await r.checkNetwork();
+      const changed = snapshot().adapters;
+      changed[0].addresses = ["10.0.0.99/24"];
+      vi.mocked(api.snapshot).mockResolvedValue({
+        ...original,
+        adapters: changed,
+      });
+      await r.checkNetwork();
+      expect(api.reapply).not.toHaveBeenCalled();
+      vi.mocked(api.snapshot).mockResolvedValue(original);
+      await r.checkNetwork();
+      expect(api.reapply).toHaveBeenCalledOnce();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("reapplies manually and refreshes actual routing status", async () => {
+    vi.mocked(api.snapshot).mockResolvedValue({
+      ...snapshot(true),
+      routingStatus: "changed",
+    });
+    const r = useRouting();
+    await r.initialize();
+    vi.mocked(api.snapshot).mockResolvedValue({
+      ...snapshot(true),
+      routingStatus: "active",
+    });
+    await r.act("reapply", true);
+    expect(api.reapply).toHaveBeenCalledOnce();
+    expect(api.restore).not.toHaveBeenCalled();
+    expect(r.data.value.routingStatus).toBe("active");
+    expect(r.data.value.pending).toBe(true);
+  });
+
   /**
    * 验证实际路由状态与撤销记录分别判断。
    *

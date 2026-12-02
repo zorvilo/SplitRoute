@@ -269,6 +269,45 @@ impl<N: Network, J: Journal> Service<N, J> {
         }
         Ok(())
     }
+    /// 仅由用户触发，重新移除同一网络中回来的默认路由。
+    pub fn reapply(&mut self) -> AppResult<()> {
+        let record = self.current_record()?.ok_or("当前没有可重新应用的分流")?;
+        let adapters = self.network.adapters()?;
+        if !same_environment(&record, &adapters) {
+            return Err("网卡、IP 或网关已变化，请恢复原网络后重试".into());
+        }
+        let routes = self.network.routes()?;
+        let desired = plan(&record.config, &adapters)?;
+        if !routes.iter().any(|r| r.same_key(&desired[0]))
+            || !routes.iter().any(|r| r.same_key(&desired[1]))
+            || record.changes.iter().any(|c| {
+                (c.added && !routes.contains(&c.route))
+                    || routes.iter().any(|r| r.same_key(&c.route) && r != &c.route)
+            })
+            || routes.iter().any(|r| {
+                r.prefix == 0
+                    && !r.same_key(&desired[1])
+                    && !record.changes.iter().any(|c| !c.added && c.route == *r)
+            })
+        {
+            return Err("相关路由已变化，无法重新应用，请检查当前路由".into());
+        }
+        for change in record.changes.iter().filter(|c| !c.added) {
+            if routes.contains(&change.route) {
+                self.network.remove(&change.route)?;
+            }
+        }
+        if self.status(
+            Some(&record.config),
+            &self.network.adapters()?,
+            &self.network.routes()?,
+        )? != RoutingStatus::Active
+        {
+            return Err("重新应用后的路由校验失败，请检查当前路由".into());
+        }
+        Ok(())
+    }
+
     /// 按本次记录撤销修改，先检查网卡环境及相关路由是否仍匹配。
     ///
     /// # 作者
@@ -459,6 +498,39 @@ mod tests {
         old.sort_by_key(|r| r.interface.clone());
         assert_eq!(actual, old);
     }
+    #[test]
+    fn reapply_removes_returned_default_and_keeps_recovery() {
+        let (c, mut s, old) = setup();
+        s.enable(&c).unwrap();
+        let internal = old
+            .iter()
+            .find(|r| r.interface == c.internal_id)
+            .unwrap()
+            .clone();
+        s.network.rows.push(internal);
+        s.reapply().unwrap();
+        assert_eq!(
+            s.status(Some(&c), &s.network.adapters, &s.network.rows)
+                .unwrap(),
+            RoutingStatus::Active
+        );
+        s.reapply().unwrap();
+        s.restore().unwrap();
+        assert_eq!(s.network.rows.len(), old.len());
+        assert!(old.iter().all(|r| s.network.rows.contains(r)));
+    }
+
+    #[test]
+    fn reapply_rejects_changed_network_without_writing() {
+        let (c, mut s, _) = setup();
+        s.enable(&c).unwrap();
+        s.network.adapters[0].addresses.clear();
+        let before = s.network.rows.clone();
+        assert!(s.reapply().is_err());
+        assert_eq!(s.network.rows, before);
+        assert!(s.pending().unwrap());
+    }
+
     #[test]
     fn reuses_existing_internal_route_without_removing_it() {
         let (c, mut s, _) = setup();

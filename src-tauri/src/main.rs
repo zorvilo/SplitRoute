@@ -53,6 +53,7 @@ fn main() {
             commands::snapshot,
             commands::enable,
             commands::restore,
+            commands::reapply,
             commands::probe_connectivity,
             settings::get_preferences,
             settings::save_preferences,

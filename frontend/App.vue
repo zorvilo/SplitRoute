@@ -328,8 +328,16 @@ onUnmounted(() => {
                 'needs-check-button':
                   data.pending && data.routingStatus !== 'active',
               }"
-              :disabled="!canEnable"
-              @click="summaryOpen = true"
+              :disabled="
+                data.pending && data.routingStatus === 'changed'
+                  ? busy
+                  : !canEnable
+              "
+              @click="
+                data.pending && data.routingStatus === 'changed'
+                  ? act('reapply')
+                  : (summaryOpen = true)
+              "
             >
               <CircleAlert
                 v-if="data.pending && data.routingStatus !== 'active'"
@@ -340,7 +348,7 @@ onUnmounted(() => {
               /><Play v-else :size="16" />{{
                 t(
                   data.pending && data.routingStatus !== "active"
-                    ? "needsCheckButton"
+                    ? "reapplyRouting"
                     : data.routingStatus === "active"
                       ? "enabledButton"
                       : "enable",

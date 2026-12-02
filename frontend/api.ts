@@ -237,6 +237,7 @@ export const api = {
    *
    * @author lhy
    */
+  reapply: () => privilegedInvoke<void>("reapply", {}),
   enable: (config: Config) => privilegedInvoke<void>("enable", { config }),
   /**
    * 请求撤销本次记录的修改，权限或环境不匹配时由后端拒绝。

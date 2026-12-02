@@ -97,6 +97,7 @@ export function useRouting() {
   });
   const networkNotice = ref<"networkChanged" | "networkCheckFailed" | "">("");
   let changedSince: number | null = null;
+  let recoveryAttempted = false;
   /**
    * 持续异常达到确认时间后保留提醒，实际恢复匹配时清除提醒。
    *
@@ -106,6 +107,7 @@ export function useRouting() {
     if (!data.value.pending || data.value.routingStatus === "active") {
       networkNotice.value = "";
       changedSince = null;
+      recoveryAttempted = false;
     } else {
       changedSince ??= Date.now();
       if (Date.now() - changedSince >= 2000)
@@ -113,7 +115,7 @@ export function useRouting() {
     }
   }
   /**
-   * 存在本次记录时只读检查网络，避免与其他路由操作重叠。
+   * 检查本次分流，原网络恢复后尝试一次重新应用，避免与用户操作重叠。
    *
    * @author lhy
    */
@@ -127,6 +129,36 @@ export function useRouting() {
     busy.value = true;
     try {
       await refresh();
+      const current = data.value;
+      const original = current.savedAdapters;
+      const originalNetworkReady =
+        original?.length === 2 &&
+        original.every((old) => {
+          const adapter = current.adapters.find((a) => a.id === old.id);
+          return (
+            adapter &&
+            [...adapter.addresses].sort().join(",") ===
+              [...old.addresses].sort().join(",") &&
+            (adapter.gateway === old.gateway || adapter.gateway === "")
+          );
+        });
+      if (
+        current.pending &&
+        current.routingStatus === "changed" &&
+        originalNetworkReady &&
+        !recoveryAttempted &&
+        changedSince !== null &&
+        Date.now() - changedSince >= 2000
+      ) {
+        recoveryAttempted = true;
+        try {
+          await api.reapply();
+          error.value = "";
+        } catch (e) {
+          error.value = String(e);
+        }
+        await refresh();
+      }
     } catch {
       data.value.routingStatus = "unknown";
       networkNotice.value = "networkCheckFailed";
@@ -231,7 +263,7 @@ export function useRouting() {
    * @author lhy
    */
   async function act(
-    action: "refresh" | "enable" | "restore" | "inspect",
+    action: "refresh" | "enable" | "restore" | "inspect" | "reapply",
     quiet = false,
   ) {
     if (busy.value) return;
@@ -240,6 +272,10 @@ export function useRouting() {
     try {
       if (action === "enable") {
         await api.enable({ ...config });
+        messageKey.value = "enabledMessage";
+      }
+      if (action === "reapply") {
+        await api.reapply();
         messageKey.value = "enabledMessage";
       }
       if (action === "restore") {

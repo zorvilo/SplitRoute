@@ -93,6 +93,16 @@ pub fn enable(config: Config, state: tauri::State<AppState>) -> AppResult<()> {
     crate::domain::plan(&config, &s.network.adapters()?)?;
     s.enable(&config)
 }
+/// 用户手动重新应用当前分流，保留原撤销记录。
+#[tauri::command]
+pub fn reapply(state: tauri::State<AppState>) -> AppResult<()> {
+    crate::infrastructure::privilege::require_admin()?;
+    state
+        .0
+        .lock()
+        .map_err(|_| "操作状态异常，请重启应用")?
+        .reapply()
+}
 /// 检查管理员权限并互斥撤销本次记录的修改。
 ///
 /// # 作者

@@ -216,6 +216,12 @@ const messages = {
     "{names} is unavailable. Check the connection. Routing will be verified after recovery.",
     "{names} は現在利用できません。接続を確認してください。復旧後に経路を再確認します。",
   ],
+  reapplyRouting: [
+    "重新应用分流",
+    "重新套用分流",
+    "Reapply routing",
+    "ルーティングを再適用",
+  ],
   needsCheckButton: ["需检查", "需檢查", "Check needed", "要確認"],
   recheckNetwork: ["重新检查", "重新檢查", "Check again", "再確認"],
   networkSafetyHint: [
