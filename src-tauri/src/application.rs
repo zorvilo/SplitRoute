@@ -161,7 +161,11 @@ impl<N: Network, J: Journal> Service<N, J> {
                 RoutingStatus::Inactive
             });
         };
-        let active = routes.contains(&desired[0])
+        let active = record.as_ref().is_none_or(|r| {
+            r.changes
+                .iter()
+                .all(|change| routes.contains(&change.route) == change.added)
+        }) && routes.iter().any(|r| r.same_key(&desired[0]))
             && routes.iter().any(|r| r.same_key(&desired[1]))
             && routes
                 .iter()
@@ -197,11 +201,15 @@ impl<N: Network, J: Journal> Service<N, J> {
         if let Some(old) = current.iter().find(|r| r.same_key(&desired[1])) {
             desired[1] = old.clone();
         }
-        if current
-            .iter()
-            .any(|r| r.prefix != 0 && r.same_key(&desired[0]))
-        {
-            return Err("目标内网路由已存在，请检查当前路由".into());
+        if current.iter().any(|r| {
+            r.network == desired[0].network
+                && r.prefix == desired[0].prefix
+                && !r.same_key(&desired[0])
+        }) {
+            return Err("目标内网路由出口不匹配，请检查当前路由".into());
+        }
+        if let Some(old) = current.iter().find(|r| r.same_key(&desired[0])) {
+            desired[0] = old.clone();
         }
         let mut changes = Vec::new();
         for route in &desired {
@@ -451,6 +459,45 @@ mod tests {
         old.sort_by_key(|r| r.interface.clone());
         assert_eq!(actual, old);
     }
+    #[test]
+    fn reuses_existing_internal_route_without_removing_it() {
+        let (c, mut s, _) = setup();
+        let mut existing = plan(&c, &s.network.adapters).unwrap().remove(0);
+        existing.metric = 123;
+        existing.protocol = 16;
+        s.network.rows.push(existing.clone());
+        let before = s.network.rows.clone();
+        s.enable(&c).unwrap();
+        assert_eq!(
+            s.status(Some(&c), &s.network.adapters, &s.network.rows)
+                .unwrap(),
+            RoutingStatus::Active
+        );
+        assert_eq!(
+            s.network
+                .rows
+                .iter()
+                .filter(|r| r.same_key(&existing))
+                .count(),
+            1
+        );
+        s.restore().unwrap();
+        assert_eq!(s.network.rows.len(), before.len());
+        assert!(before.iter().all(|r| s.network.rows.contains(r)));
+    }
+
+    #[test]
+    fn conflicting_internal_route_is_rejected_without_changes() {
+        let (c, mut s, _) = setup();
+        let mut conflicting = plan(&c, &s.network.adapters).unwrap().remove(0);
+        conflicting.gateway = "10.9.127.253".parse().unwrap();
+        s.network.rows.push(conflicting);
+        let before = s.network.rows.clone();
+        assert!(s.enable(&c).is_err());
+        assert_eq!(s.network.rows, before);
+        assert!(!s.pending().unwrap());
+    }
+
     /// 验证相关路由缺失时停止手动撤销，但允许失败流程回滚。
     ///
     /// # 作者
