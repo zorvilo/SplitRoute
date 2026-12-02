@@ -1,9 +1,9 @@
 {
-  "version": "1.0.6",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://gitee.com/liuliang6666/split-route/releases/download/v1.0.6/SplitRoute-1.0.6-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUc1g4VHMyVE01WU1mOVJjOUcreGFnRklVNmloLzNYV3RTM1RFWGVxKzhCZ2kwTW5iK3RkWEtPTkVvZTJCekNjb3o3WVR4SXBBUnI2NkY1M2JMdncxNXVOL0drbTdYWmdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTEyODU0CWZpbGU6U3BsaXRSb3V0ZV8xLjAuNl94NjQtc2V0dXAuZXhlCXZlcnNpb246MS4wLjYKZE1oaUlpeSt2dVRFdy85M0pSejNaWjd4QmVVc0ptdE82V0lIdXBsclFVL0FaRFI4cmtvckhCMXBBejZFVE5id2JuMll0bm5wcDErWUhZMllYMVNuQlE9PQo="
+      "url": "https://gitee.com/liuliang6666/split-route/releases/download/v1.0.7/SplitRoute-1.0.7-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUc1g4VHMyVE01WUlVVCsxR2pGbDl3Q3RmaTJIejJxZFBJWGlGTGJyUWNLQmhYbVVCYm1HOEk2bGVDcCtVazd2THhtdHhNT0U1d2ZMbDFQV0JVOWVTVWR1ejc2cGp5M3dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTc3Nzc5CWZpbGU6U3BsaXRSb3V0ZV8xLjAuN194NjQtc2V0dXAuZXhlCXZlcnNpb246MS4wLjcKbG5ZeDZQWlBMQjI2NmZ0ZW12cElrYnBoMEEySDY2Z1V3YmdRKzhjL1haOWtMd1dEb21lT3ZnY1Q4K0hzRDJ4ZTJJcFFDZGdvNVlWL0kzYk9lSlBPQnc9PQo="
     }
-  }
+  },
+  "version": "1.0.7"
 }
