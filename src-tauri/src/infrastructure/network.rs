@@ -19,6 +19,57 @@ use windows::Win32::{
 /// # 作者
 /// lhy
 pub struct WindowsNetwork;
+/// 单独解析路由接口名称，包括回环和未连接接口，不影响出口选择列表。
+pub fn route_interface_names(routes: &[Route]) -> std::collections::HashMap<String, String> {
+    let mut names = std::collections::HashMap::new();
+    for route in routes {
+        if names.contains_key(&route.interface) {
+            continue;
+        }
+        let Ok(luid) = route.interface.parse::<u64>() else {
+            continue;
+        };
+        let mut row = MIB_IF_ROW2 {
+            InterfaceLuid: NET_LUID_LH { Value: luid },
+            ..Default::default()
+        };
+        if unsafe { GetIfEntry2(&mut row) }.is_ok() {
+            let end = row
+                .Alias
+                .iter()
+                .position(|c| *c == 0)
+                .unwrap_or(row.Alias.len());
+            let alias = String::from_utf16_lossy(&row.Alias[..end]);
+            if !alias.is_empty() {
+                names.insert(route.interface.clone(), alias);
+            }
+        }
+    }
+    names
+}
+
+/// 读取 IPv4 接口 Metric，供界面显示与 route print 一致的总 Metric。
+pub fn route_interface_metrics(routes: &[Route]) -> std::collections::HashMap<String, u32> {
+    let mut metrics = std::collections::HashMap::new();
+    for route in routes {
+        if metrics.contains_key(&route.interface) {
+            continue;
+        }
+        let Ok(luid) = route.interface.parse::<u64>() else {
+            continue;
+        };
+        let mut row = MIB_IPINTERFACE_ROW {
+            Family: AF_INET,
+            InterfaceLuid: NET_LUID_LH { Value: luid },
+            ..Default::default()
+        };
+        if unsafe { GetIpInterfaceEntry(&mut row) }.is_ok() {
+            metrics.insert(route.interface.clone(), row.Metric);
+        }
+    }
+    metrics
+}
+
 /// 将 Windows 错误码转换为包含原因的应用结果。
 ///
 /// # 作者
@@ -228,6 +279,19 @@ impl Network for WindowsNetwork {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resolves_loopback_route_interface_name() {
+        let routes = WindowsNetwork.routes().unwrap();
+        let loopback = routes
+            .iter()
+            .find(|r| r.network == Ipv4Addr::new(127, 0, 0, 0))
+            .unwrap();
+        let names = route_interface_names(&routes);
+        assert!(!names.get(&loopback.interface).unwrap().is_empty());
+        let metrics = route_interface_metrics(&routes);
+        assert!(metrics.contains_key(&loopback.interface));
+    }
+
     /// 只读验证真实开机标识、网卡和路由的结构合法性。
     ///
     /// # 作者

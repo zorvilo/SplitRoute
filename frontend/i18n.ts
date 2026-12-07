@@ -449,17 +449,17 @@ const messages = {
   destination: ["目标网段", "目標網段", "Destination", "宛先"],
   nextHop: ["下一跳", "下一跳", "Next hop", "次のホップ"],
   interface: ["网络接口", "網路介面", "Adapter", "アダプター"],
+  unknownInterface: [
+    "未知接口",
+    "未知介面",
+    "Unknown adapter",
+    "不明なアダプター",
+  ],
   routeMetric: [
     "路由 Metric",
     "路由 Metric",
     "Route metric",
     "ルートメトリック",
-  ],
-  metricHint: [
-    "仅显示路由 Metric，不包含接口 Metric",
-    "僅顯示路由 Metric，不含介面 Metric",
-    "Excludes the interface metric",
-    "インターフェイスメトリックは含みません",
   ],
   onLink: ["直连", "直接連線", "On-link", "直接接続"],
   noRoutes: [

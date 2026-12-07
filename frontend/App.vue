@@ -361,6 +361,8 @@ onUnmounted(() => {
       <RoutesView
         v-if="page === 'routes'"
         :routes="routes"
+        :interface-names="data.interfaceNames"
+        :interface-metrics="data.interfaceMetrics"
         :adapters="data.adapters"
         :all-routes="allRoutes"
         :updated-at="updatedAt"

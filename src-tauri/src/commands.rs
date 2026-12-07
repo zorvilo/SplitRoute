@@ -48,6 +48,8 @@ pub struct Snapshot {
     saved_adapters: Vec<Adapter>,
     /// 系统当前 IPv4 路由列表。
     routes: Vec<Route>,
+    interface_names: std::collections::HashMap<String, String>,
+    interface_metrics: std::collections::HashMap<String, u32>,
     /// 当前进程是否仍有待撤销的修改。
     pending: bool,
     /// 与实际网卡及路由匹配后的状态。
@@ -75,6 +77,8 @@ pub fn snapshot(state: tauri::State<AppState>) -> AppResult<Snapshot> {
             .map(|r| r.adapters.clone())
             .unwrap_or_default(),
         adapters,
+        interface_names: crate::infrastructure::network::route_interface_names(&routes),
+        interface_metrics: crate::infrastructure::network::route_interface_metrics(&routes),
         routes,
         pending: record.is_some(),
         routing_status,

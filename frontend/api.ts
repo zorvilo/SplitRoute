@@ -62,6 +62,9 @@ export interface Config {
  * @author lhy
  */
 export interface Snapshot {
+  /** 包括回环与未连接接口的路由显示名称。 */
+  interfaceNames?: Record<string, string>;
+  interfaceMetrics?: Record<string, number>;
   /** 本次记录保存的原接口，供断开后保留显示名称。 */
   savedAdapters?: Adapter[];
   /** 当前可用接口列表。 */

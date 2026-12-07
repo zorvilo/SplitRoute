@@ -10,6 +10,8 @@ import { t, language } from "../i18n";
 defineProps<{
   /** 系统读取的 IPv4 路由列表。 */
   routes: Route[];
+  interfaceNames?: Record<string, string>;
+  interfaceMetrics?: Record<string, number>;
   /** 当前可用接口列表。 */
   adapters: Adapter[];
   /** 是否显示全部 IPv4 路由。 */
@@ -46,7 +48,7 @@ const emit = defineEmits<{
               <th scope="col">{{ t("destination") }}</th>
               <th scope="col">{{ t("nextHop") }}</th>
               <th scope="col">{{ t("interface") }}</th>
-              <th scope="col" :title="t('metricHint')">
+              <th scope="col">
                 {{ t("routeMetric") }}
               </th>
             </tr>
@@ -59,11 +61,18 @@ const emit = defineEmits<{
               </td>
               <td>
                 {{
+                  interfaceNames?.[route.interface] ??
                   adapters.find((a) => a.id === route.interface)?.name ??
-                  route.interface
+                  t("unknownInterface")
                 }}
               </td>
-              <td>{{ route.metric }}</td>
+              <td>
+                {{
+                  interfaceMetrics?.[route.interface] != null
+                    ? route.metric + interfaceMetrics[route.interface]!
+                    : "—"
+                }}
+              </td>
             </tr>
             <tr v-if="!routes.length">
               <td colspan="4" class="empty-routes">{{ t("noRoutes") }}</td>
