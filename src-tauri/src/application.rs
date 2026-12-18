@@ -120,6 +120,29 @@ fn same_environment(record: &Recovery, current: &[Adapter]) -> bool {
         })
     })
 }
+
+/// 只管理用户所选两张网卡的默认路由，其他接口（如 VPN 的 TUN）由各自的软件管理。
+fn managed_defaults<'a>(
+    config: &'a Config,
+    routes: &'a [Route],
+) -> impl Iterator<Item = &'a Route> {
+    routes.iter().filter(move |r| {
+        r.prefix == 0 && (r.interface == config.internal_id || r.interface == config.external_id)
+    })
+}
+
+/// 内网目标网段在所有接口上都要检查，已有的更具体路由仍由系统匹配。
+fn has_internal_conflict(routes: &[Route], internal: &Route) -> bool {
+    routes.iter().any(|r| {
+        r.network == internal.network && r.prefix == internal.prefix && !r.same_key(internal)
+    })
+}
+
+fn required_routes_match(routes: &[Route], desired: &[Route]) -> bool {
+    desired.iter().all(|d| routes.iter().any(|r| r.same_key(d)))
+        && !has_internal_conflict(routes, &desired[0])
+}
+
 impl<N: Network, J: Journal> Service<N, J> {
     /// 只返回当前进程中仍有待撤销变更的记录。
     ///
@@ -165,12 +188,8 @@ impl<N: Network, J: Journal> Service<N, J> {
             r.changes
                 .iter()
                 .all(|change| routes.contains(&change.route) == change.added)
-        }) && routes.iter().any(|r| r.same_key(&desired[0]))
-            && routes.iter().any(|r| r.same_key(&desired[1]))
-            && routes
-                .iter()
-                .filter(|r| r.prefix == 0)
-                .all(|r| r.same_key(&desired[1]));
+        }) && required_routes_match(routes, &desired)
+            && managed_defaults(c, routes).all(|r| r.same_key(&desired[1]));
         Ok(if active {
             RoutingStatus::Active
         } else if record.is_some() {
@@ -187,7 +206,7 @@ impl<N: Network, J: Journal> Service<N, J> {
     /// - `config`：本次需要应用的分流配置。
     ///
     /// # 错误
-    /// 已有待撤销记录、第三接口默认路由冲突、目标路由已存在或写入校验失败时返回错误。
+    /// 已有待撤销记录、内网目标网段的出口冲突或写入校验失败时返回错误。
     ///
     /// # 作者
     /// lhy
@@ -201,11 +220,7 @@ impl<N: Network, J: Journal> Service<N, J> {
         if let Some(old) = current.iter().find(|r| r.same_key(&desired[1])) {
             desired[1] = old.clone();
         }
-        if current.iter().any(|r| {
-            r.network == desired[0].network
-                && r.prefix == desired[0].prefix
-                && !r.same_key(&desired[0])
-        }) {
+        if has_internal_conflict(&current, &desired[0]) {
             return Err("目标内网路由出口不匹配，请检查当前路由".into());
         }
         if let Some(old) = current.iter().find(|r| r.same_key(&desired[0])) {
@@ -220,10 +235,7 @@ impl<N: Network, J: Journal> Service<N, J> {
                 });
             }
         }
-        for route in current.iter().filter(|r| r.prefix == 0) {
-            if route.interface != config.internal_id && route.interface != config.external_id {
-                return Err("其他网卡存在默认路由，可能正在使用 VPN，请断开后再试".into());
-            }
+        for route in managed_defaults(config, &current) {
             if route != &desired[1] {
                 changes.push(Change {
                     route: route.clone(),
@@ -269,7 +281,7 @@ impl<N: Network, J: Journal> Service<N, J> {
         }
         Ok(())
     }
-    /// 仅由用户触发，重新移除同一网络中回来的默认路由。
+    /// 只重新移除同一网络中恢复的、已记录的默认路由。
     pub fn reapply(&mut self) -> AppResult<()> {
         let record = self.current_record()?.ok_or("当前没有可重新应用的分流")?;
         let adapters = self.network.adapters()?;
@@ -278,15 +290,13 @@ impl<N: Network, J: Journal> Service<N, J> {
         }
         let routes = self.network.routes()?;
         let desired = plan(&record.config, &adapters)?;
-        if !routes.iter().any(|r| r.same_key(&desired[0]))
-            || !routes.iter().any(|r| r.same_key(&desired[1]))
+        if !required_routes_match(&routes, &desired)
             || record.changes.iter().any(|c| {
                 (c.added && !routes.contains(&c.route))
                     || routes.iter().any(|r| r.same_key(&c.route) && r != &c.route)
             })
-            || routes.iter().any(|r| {
-                r.prefix == 0
-                    && !r.same_key(&desired[1])
+            || managed_defaults(&record.config, &routes).any(|r| {
+                !r.same_key(&desired[1])
                     && !record.changes.iter().any(|c| !c.added && c.route == *r)
             })
         {
@@ -668,20 +678,117 @@ mod tests {
             RoutingStatus::Changed
         );
     }
-    /// 验证第三接口默认路由冲突时不修改 VPN 等现有出口。
-    ///
-    /// # 作者
-    /// lhy
+    fn vpn_default() -> Route {
+        Route {
+            interface: "3".into(),
+            network: "0.0.0.0".parse().unwrap(),
+            prefix: 0,
+            gateway: "198.18.0.2".parse().unwrap(),
+            metric: 0,
+            protocol: 3,
+        }
+    }
+
+    fn current_status(s: &Service<Fake, Memory>) -> RoutingStatus {
+        s.status(None, &s.network.adapters, &s.network.rows)
+            .unwrap()
+    }
+
     #[test]
-    fn vpn_is_untouched() {
-        let (c, mut s, _) = setup();
-        let mut vpn = s.network.rows[0].clone();
-        vpn.interface = "3".into();
-        s.network.rows.push(vpn);
-        let before = s.network.rows.clone();
-        assert!(s.enable(&c).is_err());
-        assert_eq!(s.network.rows, before);
+    fn enable_and_restore_leave_an_existing_vpn_alone() {
+        let (c, mut s, old) = setup();
+        let vpn = vpn_default();
+        s.network.rows.push(vpn.clone());
+        s.enable(&c).unwrap();
+        assert_eq!(current_status(&s), RoutingStatus::Active);
+        assert!(s.network.rows.contains(&vpn));
+        let record = s.current_record().unwrap().unwrap();
+        assert!(record
+            .changes
+            .iter()
+            .all(|v| v.route.interface != vpn.interface));
+
+        // VPN 自行断开后，撤销分流也不能把它的默认路由加回来。
+        s.network.rows.retain(|r| r != &vpn);
+        assert_eq!(current_status(&s), RoutingStatus::Active);
+        s.restore().unwrap();
+        assert_eq!(s.network.rows, old);
         assert!(!s.pending().unwrap());
+    }
+
+    #[test]
+    fn vpn_can_start_after_enable_and_survive_reapply_and_restore() {
+        let (c, mut s, mut old) = setup();
+        s.enable(&c).unwrap();
+        let vpn = vpn_default();
+        s.network.adapters.push(Adapter {
+            id: vpn.interface.clone(),
+            name: "Mihomo".into(),
+            addresses: vec!["198.18.0.1/30".into()],
+            gateway: vpn.gateway.to_string(),
+        });
+        s.network.rows.push(vpn.clone());
+        assert_eq!(current_status(&s), RoutingStatus::Active);
+
+        // 内网默认路由回来了，只允许再次移除原来记录的那一条。
+        let active = s.network.rows.clone();
+        let internal = old.iter().find(|r| r.interface == c.internal_id).unwrap();
+        s.network.rows.push(internal.clone());
+        assert_eq!(current_status(&s), RoutingStatus::Changed);
+        s.reapply().unwrap();
+        assert_eq!(s.network.rows, active);
+        assert_eq!(current_status(&s), RoutingStatus::Active);
+        s.restore().unwrap();
+        old.push(vpn);
+        assert_eq!(s.network.rows.len(), old.len());
+        assert!(old.iter().all(|r| s.network.rows.contains(r)));
+    }
+
+    #[test]
+    fn vpn_cannot_replace_the_selected_external_default() {
+        let (c, mut s, _) = setup();
+        s.enable(&c).unwrap();
+        s.network.rows.retain(|r| r.interface != c.external_id);
+        s.network.rows.push(vpn_default());
+        let before = s.network.rows.clone();
+        assert_eq!(current_status(&s), RoutingStatus::Changed);
+        assert!(s.reapply().is_err());
+        assert_eq!(s.network.rows, before);
+    }
+
+    #[test]
+    fn unexpected_default_on_a_selected_adapter_still_blocks_reapply() {
+        let (c, mut s, _) = setup();
+        s.enable(&c).unwrap();
+        s.network.rows.push(vpn_default());
+        let mut other = s
+            .network
+            .rows
+            .iter()
+            .find(|r| r.interface == c.external_id)
+            .unwrap()
+            .clone();
+        other.gateway = "192.168.43.254".parse().unwrap();
+        s.network.rows.push(other);
+        let before = s.network.rows.clone();
+        assert_eq!(current_status(&s), RoutingStatus::Changed);
+        assert!(s.reapply().is_err());
+        assert_eq!(s.network.rows, before);
+    }
+
+    #[test]
+    fn conflicting_vpn_route_for_the_internal_network_is_still_rejected() {
+        let (c, mut s, _) = setup();
+        s.enable(&c).unwrap();
+        let mut conflict = vpn_default();
+        let internal = s.network.rows.iter().find(|r| r.prefix == 8).unwrap();
+        conflict.network = internal.network;
+        conflict.prefix = internal.prefix;
+        s.network.rows.push(conflict);
+        let before = s.network.rows.clone();
+        assert_eq!(current_status(&s), RoutingStatus::Changed);
+        assert!(s.reapply().is_err());
+        assert_eq!(s.network.rows, before);
     }
     /// 验证重开后的状态由实际路由决定。
     ///

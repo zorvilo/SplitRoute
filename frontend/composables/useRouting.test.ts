@@ -51,6 +51,57 @@ beforeEach(() => {
  * @author lhy
  */
 describe("routing state", () => {
+  it("keeps a VPN default visible without warning and explains an internal subnet conflict", async () => {
+    const base = snapshot(true);
+    const config = {
+      internalId: "1",
+      externalId: "2",
+      internalGateway: "10.0.0.1",
+      externalGateway: "192.168.1.1",
+      cidr: "10.0.0.0/8",
+    };
+    const vpn = {
+      network: "0.0.0.0",
+      prefix: 0,
+      interface: "3",
+      gateway: "198.18.0.2",
+      metric: 0,
+      protocol: 3,
+    };
+    const active: Snapshot = {
+      ...base,
+      savedAdapters: base.adapters,
+      config,
+      routingStatus: "active",
+      routes: [
+        { ...vpn, interface: "2", gateway: config.externalGateway },
+        {
+          ...vpn,
+          interface: "1",
+          network: "10.0.0.0",
+          prefix: 8,
+          gateway: config.internalGateway,
+        },
+        vpn,
+      ],
+    };
+    vi.mocked(api.snapshot).mockResolvedValue(active);
+    const r = useRouting();
+    await r.initialize();
+    await r.checkNetwork();
+    expect(r.routes.value).toContainEqual(vpn);
+    expect(r.networkNotice.value).toBe("");
+    expect(api.reapply).not.toHaveBeenCalled();
+
+    vi.mocked(api.snapshot).mockResolvedValue({
+      ...active,
+      routingStatus: "changed",
+      routes: [...active.routes, { ...vpn, network: "10.0.0.0", prefix: 8 }],
+    });
+    await r.checkNetwork();
+    expect(r.networkDetail.value).toContain(config.cidr);
+  });
+
   it("automatically recovers the original network once and does not retry failures", async () => {
     const original = {
       ...snapshot(true),

@@ -73,15 +73,19 @@ export function useRouting() {
           .join("、"),
       });
     const routes = data.value.routes;
+    const cidr = config.cidr.trim();
+    const internalRoutes = routes.filter(
+      (r) => `${r.network}/${r.prefix}` === cidr,
+    );
+    if (!internalRoutes.length) return t("internalRouteMissing");
     if (
-      !routes.some(
+      internalRoutes.some(
         (r) =>
-          r.interface === config.internalId &&
-          `${r.network}/${r.prefix}` === config.cidr &&
-          r.gateway === config.internalGateway,
+          r.interface !== config.internalId ||
+          r.gateway !== config.internalGateway.trim(),
       )
     )
-      return t("internalRouteMissing");
+      return t("internalRouteConflict", { cidr });
     if (
       !routes.some(
         (r) =>

@@ -116,9 +116,9 @@ A Ping timeout may mean that the destination restricts ICMP, rather than a disco
 
 Check that both interfaces are connected and have IPv4 addresses, then refresh the adapter list. If an interface becomes unavailable after routing is enabled, its original name and configuration are retained with a connection warning.
 
-### Why does a VPN or another adapter prevent enabling routing?
+### Can I enable routing while a VPN is connected?
 
-The current implementation refuses to modify routes when a third adapter has a default route, to avoid changing another exit. Check whether you still need that VPN or interface. Do not delete unfamiliar routes without understanding them.
+Yes. SplitRoute manages default routes only on the two selected adapters. It leaves other default routes in place, so a VPN may still take priority for internet traffic. If the same internal subnet already has a route through a different adapter or gateway, SplitRoute reports a conflict. Check the Routes tab to review the exits.
 
 ### Why can undo stop after a network change?
 
